@@ -1,0 +1,10 @@
+services:
+  web:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: st-fleet-solutions:latest
+    container_name: st-fleet-solutions
+    ports:
+      - "${APP_PORT:-8080}:80"
+    restart: unless-stopped
