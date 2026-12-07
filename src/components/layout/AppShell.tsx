@@ -4,8 +4,8 @@ import { ShieldAlert } from 'lucide-react';
 import { TopNavigation } from './TopNavigation';
 import { AppSidebar } from './AppSidebar';
 import { useScope } from '@/hooks/useScope';
-import { useLiveSimulation, useReportScheduler } from '@/hooks/useBackground';
-import { ROUTE_PERMS } from './nav';
+import { useLiveSimulation, useReportScheduler, useDayRollover } from '@/hooks/useBackground';
+import { NAV, ROUTE_PERMS } from './nav';
 import { EmptyState, Button } from '@/components/ui';
 import { homeRouteFor } from '@/lib/permissions';
 import { useNavigate } from 'react-router-dom';
@@ -18,6 +18,7 @@ export function AppShell() {
   const setSidebar = useSession((s) => s.setSidebar);
   useLiveSimulation();
   useReportScheduler();
+  useDayRollover();
   useEffect(() => {
     const mq = window.matchMedia('(max-width: 1279px)');
     if (mq.matches) setSidebar(false);
@@ -47,13 +48,15 @@ function RouteGuard({ children }: { children: React.ReactNode }) {
   if (loc.pathname === '/') return <Navigate to={homeRouteFor(scope.user!.role)} replace />;
   // Integrators may open device pages but never the operational tracking map
   if (rule && !scope.can(rule[1])) {
+    // Show the module's name as users know it from the menu, not the internal route path.
+    const moduleName = NAV.flatMap((s) => s.items).find((i) => i.to === rule[0])?.label ?? 'ovaj modul';
     return (
       <div className="flex h-full items-center justify-center p-6">
-        <div className="max-w-md rounded-2xl border border-slate-200 bg-white p-2 shadow-soft dark:border-slate-800 dark:bg-slate-900">
+        <div className="max-w-md rounded-xl bg-primary p-2 shadow-xs ring-1 ring-secondary ring-inset">
           <EmptyState
             icon={ShieldAlert}
             title="Pristup nije dozvoljen"
-            description={`Vaša uloga nema pristup modulu „${loc.pathname}”. Prava pristupa se proveravaju na nivou podataka, ne samo menija.`}
+            description={`Vaša uloga nema pristup modulu „${moduleName}”. Ako vam je potreban, obratite se administratoru naloga.`}
             action={
               <Button variant="primary" onClick={() => nav(homeRouteFor(scope.user!.role))}>
                 Nazad na početnu

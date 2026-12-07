@@ -22,7 +22,7 @@ export function GaugeArc({ value, max, label, unit, color = '#2b7fff', size = 12
           {unit}
         </text>
       </svg>
-      <div className="-mt-0.5 text-[11px] font-medium text-slate-500">{label}</div>
+      <div className="-mt-0.5 text-xs font-medium text-slate-500">{label}</div>
     </div>
   );
 }
@@ -43,15 +43,15 @@ function Spark({ data, k, color, domain }: { data: Record<string, number>[]; k: 
 function Tile({ icon: Icon, label, value, sub, unsupported, children, tone }: { icon: typeof Gauge; label: string; value?: React.ReactNode; sub?: React.ReactNode; unsupported?: boolean; children?: React.ReactNode; tone?: 'green' | 'red' | 'amber' }) {
   return (
     <div className={cn('rounded-xl border border-slate-200/80 bg-white p-3 dark:border-slate-800 dark:bg-slate-900', unsupported && 'bg-slate-50 dark:bg-slate-900/50')}>
-      <div className="flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-wider text-slate-400">
+      <div className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-slate-400">
         <Icon size={12} /> {label}
       </div>
       {unsupported ? (
         <div className="mt-1.5 text-xs font-medium text-slate-400">Nije podržano · N/A</div>
       ) : (
         <>
-          <div className={cn('mt-1 text-[15px] font-semibold text-slate-900 dark:text-white', tone === 'green' && 'text-emerald-600 dark:text-emerald-400', tone === 'red' && 'text-red-600', tone === 'amber' && 'text-amber-600')}>{value}</div>
-          {sub && <div className="text-[11px] text-slate-400">{sub}</div>}
+          <div className={cn('mt-1 text-[15px] font-semibold text-primary', tone === 'green' && 'text-emerald-600 dark:text-emerald-400', tone === 'red' && 'text-red-600', tone === 'amber' && 'text-amber-600')}>{value}</div>
+          {sub && <div className="text-xs text-slate-400">{sub}</div>}
           {children}
         </>
       )}
@@ -90,8 +90,8 @@ export function TelemetryPanel({ device, vehicle }: { device: GpsDevice; vehicle
           <span className={cn('relative inline-flex h-3 w-3 rounded-full', offline ? 'bg-red-500' : 'bg-emerald-500')} />
         </span>
         <div className="min-w-0 flex-1">
-          <div className={cn('text-[13px] font-semibold', offline ? 'text-red-700 dark:text-red-300' : 'text-emerald-700 dark:text-emerald-300')}>{offline ? 'Nema komunikacije sa uređajem' : 'Uređaj komunicira'}</div>
-          <div className="text-[11px] text-slate-500">
+          <div className={cn('text-sm font-semibold', offline ? 'text-red-700 dark:text-red-300' : 'text-emerald-700 dark:text-emerald-300')}>{offline ? 'Nema komunikacije sa uređajem' : 'Uređaj komunicira'}</div>
+          <div className="text-xs text-slate-500">
             Poslednja komunikacija: {fmtDateTimeSec(live.lastUpdate)} ({fmtRelative(live.lastUpdate)})
           </div>
         </div>
@@ -103,14 +103,14 @@ export function TelemetryPanel({ device, vehicle }: { device: GpsDevice; vehicle
         <GaugeArc value={sup('fuel') ? Math.round(live.fuel) : null} max={vehicle.tankCapacity} label="Gorivo" unit={`L / ${vehicle.tankCapacity}`} color="#10b981" />
       </div>
       <div className="grid grid-cols-2 gap-2 lg:grid-cols-3">
-        <Tile icon={MapPin} label="GPS koordinate" value={<span className="font-mono text-[13px]">{live.lat.toFixed(6)}</span>} sub={<span className="font-mono">{live.lng.toFixed(6)} · smer {Math.round(live.heading)}°</span>} />
+        <Tile icon={MapPin} label="GPS koordinate" value={<span className="font-mono text-sm">{live.lat.toFixed(6)}</span>} sub={<span className="font-mono">{live.lng.toFixed(6)} · smer {Math.round(live.heading)}°</span>} />
         <Tile icon={KeyRound} label="Kontakt (ignition)" value={live.ignition ? 'Uključen' : 'Isključen'} tone={live.ignition ? 'green' : undefined} sub={`DIN1 = ${live.ignition ? 1 : 0}`} />
         <Tile icon={Satellite} label="GPS sateliti" value={live.satellites} sub={live.satellites >= 7 ? 'Dobar fiks (3D)' : live.satellites > 0 ? 'Slab signal' : 'Bez fiksa'} tone={live.satellites >= 7 ? 'green' : 'amber'} />
         <Tile icon={Plug} label="Spoljno napajanje" value={`${fmtNum(live.extVoltage, 1)} V`} tone={live.extVoltage < (heavy ? 23 : 11.8) ? 'red' : undefined} sub={heavy ? 'Sistem 24 V' : 'Sistem 12 V'}>
           {hist.length > 2 && <Spark data={hist} k="ext" color="#8b5cf6" />}
         </Tile>
         <Tile icon={Battery} label="Interna baterija" value={`${fmtNum(live.battery, 2)} V`} sub="Li-Ion 3,7 V" />
-        <Tile icon={Signal} label="GSM signal" value={<span className="flex items-end gap-0.5">{[1, 2, 3, 4, 5].map((b) => <span key={b} className={cn('w-1.5 rounded-sm', b <= gsmBars ? 'bg-emerald-500' : 'bg-slate-200 dark:bg-slate-700')} style={{ height: 4 + b * 3 }} />)}<span className="ml-1.5 text-xs text-slate-500">{gsmBars}/5</span></span>} sub={device.simOperator} />
+        <Tile icon={Signal} label="GSM signal" value={<span className="flex items-end gap-0.5">{[1, 2, 3, 4, 5].map((b) => <span key={b} className={cn('w-1.5 rounded-xs', b <= gsmBars ? 'bg-emerald-500' : 'bg-slate-200 dark:bg-slate-700')} style={{ height: 4 + b * 3 }} />)}<span className="ml-1.5 text-xs text-slate-500">{gsmBars}/5</span></span>} sub={device.simOperator} />
         <Tile icon={Gauge} label="Brzina (trend)" value={`${live.speed} km/h`} unsupported={!sup('speed')}>
           {hist.length > 2 && <Spark data={hist} k="speed" color="#2b7fff" domain={[0, 140]} />}
         </Tile>
@@ -126,7 +126,7 @@ export function TelemetryPanel({ device, vehicle }: { device: GpsDevice; vehicle
           value={
             <div className="flex gap-1">
               {live.din.map((d, i) => (
-                <span key={i} className={cn('rounded px-1.5 py-0.5 text-[10px] font-bold', d ? 'bg-emerald-500 text-white' : 'bg-slate-100 text-slate-400 dark:bg-slate-800')}>
+                <span key={i} className={cn('rounded-sm px-1.5 py-0.5 text-xs font-bold', d ? 'bg-emerald-500 text-white' : 'bg-slate-100 text-slate-400 dark:bg-slate-800')}>
                   DIN{i + 1}
                 </span>
               ))}
@@ -141,7 +141,7 @@ export function TelemetryPanel({ device, vehicle }: { device: GpsDevice; vehicle
           value={
             <div className="flex gap-1">
               {live.dout.map((d, i) => (
-                <span key={i} className={cn('rounded px-1.5 py-0.5 text-[10px] font-bold', d ? 'bg-amber-500 text-white' : 'bg-slate-100 text-slate-400 dark:bg-slate-800')}>
+                <span key={i} className={cn('rounded-sm px-1.5 py-0.5 text-xs font-bold', d ? 'bg-amber-500 text-white' : 'bg-slate-100 text-slate-400 dark:bg-slate-800')}>
                   DOUT{i + 1}
                 </span>
               ))}

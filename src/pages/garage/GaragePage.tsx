@@ -27,20 +27,20 @@ export function GaragePage() {
   }, [scope]);
   return (
     <div className="flex h-full">
-      <aside className="thin-scroll hidden w-60 shrink-0 overflow-y-auto border-r border-slate-200/80 bg-white p-3 dark:border-slate-800 dark:bg-slate-900 lg:block">
-        <NavLink to="/garage" end className={({ isActive }) => cn('mb-2 flex items-center gap-2.5 rounded-xl px-3 py-2 text-[13px] font-semibold', isActive ? 'bg-navy-800 text-white' : 'text-slate-700 hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-slate-800')}>
-          <Warehouse size={16} /> Pregled garaže
+      <aside aria-label="Kategorije garaže" className="thin-scroll hidden w-60 shrink-0 overflow-y-auto border-r border-secondary bg-primary p-3 lg:block">
+        <NavLink to="/garage" end className={({ isActive }) => cn('mb-2 flex items-center gap-2.5 rounded-md px-3 py-2 text-sm font-semibold outline-brand focus-visible:outline-2', isActive ? 'bg-active text-secondary_hover' : 'text-secondary hover:bg-primary_hover hover:text-secondary_hover')}>
+          {({ isActive }) => <><Warehouse size={16} className={isActive ? 'text-fg-brand-primary' : 'text-fg-quaternary'} aria-hidden /> Pregled garaže</>}
         </NavLink>
-        <div className="mb-1 px-3 pt-2 text-[10px] font-semibold uppercase tracking-wider text-slate-400">Kategorije</div>
+        <div className="mb-1 px-3 pt-2 text-xs font-semibold text-quaternary">Kategorije</div>
         {navItems.map((c) => (
           <NavLink
             key={c.id}
             to={`/garage/${c.id}`}
-            className={({ isActive }) => cn('flex items-center gap-2.5 rounded-xl px-3 py-1.5 text-[13px]', isActive ? 'bg-brand-50 font-semibold text-brand-700 dark:bg-brand-500/10 dark:text-brand-200' : 'text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800')}
+            className={({ isActive }) => cn('flex items-center gap-2.5 rounded-md px-3 py-1.5 text-sm outline-brand focus-visible:outline-2', isActive ? 'bg-active font-semibold text-secondary_hover' : 'text-secondary hover:bg-primary_hover hover:text-secondary_hover')}
           >
-            <c.icon size={15} style={{ color: c.color }} />
+            <c.icon size={15} style={{ color: c.color }} aria-hidden />
             <span className="flex-1 truncate">{c.label}</span>
-            <span className="text-[11px] text-slate-400">{counts[c.id] ?? 0}</span>
+            <span className="text-xs text-quaternary">{counts[c.id] ?? 0}</span>
           </NavLink>
         ))}
       </aside>
@@ -75,43 +75,27 @@ function GarageOverview({ counts }: { counts: Record<string, number> }) {
         <StatCard icon={CalendarClock} label="Ističe u 30 dana" value={expiring.length - expired} tone="amber" />
         <StatCard icon={AlertTriangle} label="Isteklo / otvoreni kvarovi" value={`${expired} / ${openDefects}`} tone="red" onClick={() => nav('/garage/defects')} />
       </div>
-      <div className="grid gap-5 xl:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 2xl:grid-cols-3">
-          {items.map((c) => (
-            <button key={c.id} onClick={() => nav(`/garage/${c.id}`)} className="group flex items-start gap-3.5 rounded-2xl border border-slate-200/80 bg-white p-4 text-left shadow-soft transition hover:-translate-y-0.5 hover:shadow-panel dark:border-slate-800 dark:bg-slate-900">
-              <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl text-white" style={{ background: c.color }}>
-                <c.icon size={20} />
-              </div>
-              <div className="min-w-0 flex-1">
-                <div className="flex items-center justify-between">
-                  <span className="font-semibold text-slate-900 dark:text-white">{c.label}</span>
-                  <ChevronRight size={16} className="text-slate-300 transition group-hover:translate-x-0.5 group-hover:text-brand-500" />
-                </div>
-                <div className="text-2xl font-semibold tracking-tight text-slate-900 dark:text-white">{counts[c.id] ?? 0}</div>
-                <div className="truncate text-xs text-slate-500">{c.description}</div>
-              </div>
-            </button>
-          ))}
-        </div>
+      {/* Categories are listed once, in the side panel; the overview only shows what needs attention. */}
+      <div>
         <Card>
           <CardHeader title="Uskoro ističe" subtitle="Polise, oprema i kartice u narednih 30 dana" icon={CalendarClock} />
-          <ul className="space-y-2">
-            {expiring.slice(0, 12).map((i) => {
+          <ul className="grid gap-x-6 gap-y-1 lg:grid-cols-2">
+            {expiring.slice(0, 16).map((i) => {
               const cfg = CATEGORY_BY_ID[i.category];
               return (
                 <li key={i.id}>
-                  <button onClick={() => nav(`/garage/${i.category}`)} className="flex w-full items-center gap-3 rounded-xl px-2 py-1.5 text-left hover:bg-slate-50 dark:hover:bg-slate-800">
+                  <button type="button" onClick={() => nav(`/garage/${i.category}`)} className="flex w-full items-center gap-3 rounded-lg px-2 py-2 text-left outline-brand hover:bg-primary_hover focus-visible:outline-2">
                     <div className="flex h-8 w-8 items-center justify-center rounded-lg text-white" style={{ background: cfg.color }}><cfg.icon size={15} /></div>
                     <div className="min-w-0 flex-1">
-                      <div className="truncate text-[13px] font-medium">{i.name}</div>
-                      <div className="text-[11px] text-slate-400">{lk.reg(i.vehicleId)}</div>
+                      <div className="truncate text-sm font-medium">{i.name}</div>
+                      <div className="text-xs text-slate-400">{lk.reg(i.vehicleId)}</div>
                     </div>
                     <div className="text-right text-xs"><ValidityCell date={i.validUntil} /></div>
                   </button>
                 </li>
               );
             })}
-            {expiring.length === 0 && <li className="py-6 text-center text-xs text-slate-400">Ništa ne ističe u narednih 30 dana.</li>}
+            {expiring.length === 0 && <li className="py-6 text-center text-sm text-tertiary lg:col-span-2">Ništa ne ističe u narednih 30 dana.</li>}
           </ul>
         </Card>
       </div>
@@ -160,8 +144,8 @@ function VehiclesList() {
           <div className="flex items-center gap-2.5">
             <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-slate-100 text-slate-500 dark:bg-slate-800"><I size={16} /></div>
             <div>
-              <div className="font-semibold text-slate-900 dark:text-white">{v.registration}</div>
-              <div className="text-[11px] text-slate-400">{v.name} · {v.year}</div>
+              <div className="font-semibold text-primary">{v.registration}</div>
+              <div className="text-xs text-slate-400">{v.name} · {v.year}</div>
             </div>
           </div>
         );
@@ -169,7 +153,7 @@ function VehiclesList() {
       sortValue: (v) => v.registration,
     },
     { key: 'type', header: 'Tip', render: (v) => VEHICLE_TYPE_LABELS[v.type], sortValue: (v) => v.type, hideOnMobile: true },
-    { key: 'group', header: 'Grupa', render: (v) => <span className="inline-flex items-center gap-1.5"><span className="h-2 w-2 rounded-sm" style={{ background: lk.groups.get(v.groupId)?.color }} />{lk.groups.get(v.groupId)?.name}</span>, sortValue: (v) => lk.groups.get(v.groupId)?.name },
+    { key: 'group', header: 'Grupa', render: (v) => <span className="inline-flex items-center gap-1.5"><span className="h-2 w-2 rounded-xs" style={{ background: lk.groups.get(v.groupId)?.color }} />{lk.groups.get(v.groupId)?.name}</span>, sortValue: (v) => lk.groups.get(v.groupId)?.name },
     { key: 'driver', header: 'Vozač', render: (v) => lk.empName(v.defaultDriverId), hideOnMobile: true },
     { key: 'odo', header: 'Kilometraža', render: (v) => fmtKm(positions[v.id]?.odometer ?? v.odometer, 0), sortValue: (v) => v.odometer, align: 'right' },
     { key: 'norm', header: 'Normativ', render: (v) => `${fmtNum(v.normative, 1)} L/100`, sortValue: (v) => v.normative, align: 'right', hideOnMobile: true },
@@ -187,7 +171,7 @@ function VehiclesList() {
         searchText={(v) => `${v.registration} ${v.name} ${v.vin} ${lk.empName(v.defaultDriverId)}`}
         searchPlaceholder="Registracija, model, VIN, vozač…"
         toolbar={
-          <Select inputSize="sm" value={group} onChange={(e) => setGroup(e.target.value)} className="!w-48">
+          <Select inputSize="sm" value={group} onChange={(e) => setGroup(e.target.value)} className="w-48!">
             <option value="">Sve grupe</option>
             {scope.groups.map((g) => <option key={g.id} value={g.id}>{g.name}</option>)}
           </Select>

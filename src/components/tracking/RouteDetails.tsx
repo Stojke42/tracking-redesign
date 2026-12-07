@@ -39,7 +39,7 @@ export function TelemetryChart({ routeId, start, height = 210 }: { routeId: stri
             key={k}
             onClick={() => setOn((s) => ({ ...s, [k]: !s[k] }))}
             className={cn(
-              'flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-medium ring-1 ring-inset transition',
+              'flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-medium ring-1 ring-inset transition',
               on[k] ? 'bg-white text-slate-800 ring-slate-300 dark:bg-slate-800 dark:text-slate-100 dark:ring-slate-600' : 'bg-slate-50 text-slate-400 ring-slate-200 line-through dark:bg-slate-900 dark:ring-slate-800',
             )}
           >
@@ -88,7 +88,7 @@ export function TelemetryChart({ routeId, start, height = 210 }: { routeId: stri
           </ComposedChart>
         </ResponsiveContainer>
       </div>
-      <p className="mt-1 text-[10px] text-slate-400">Klik na grafikon označava odgovarajuću tačku na ruti.</p>
+      <p className="mt-1 text-xs text-slate-400">Klik na grafikon označava odgovarajuću tačku na ruti.</p>
     </div>
   );
 }
@@ -124,7 +124,7 @@ export function RoutePlaybackBar({ route }: { route: EnrichedRoute }) {
   const v = vehicles.get(route.vehicleId);
   const Icon = v ? VEHICLE_TYPE_ICONS[v.type] : RouteIcon;
   return (
-    <div className="pointer-events-auto w-full max-w-3xl animate-pop rounded-2xl border border-slate-200/80 bg-white/95 p-3 shadow-panel backdrop-blur dark:border-slate-700 dark:bg-slate-900/95">
+    <div className="pointer-events-auto w-full max-w-3xl animate-pop rounded-xl border border-slate-200/80 bg-white/95 p-3 shadow-lg backdrop-blur-sm dark:border-slate-700 dark:bg-slate-900/95">
       <div className="flex items-center gap-2.5">
         <Button size="icon-sm" variant="ghost" icon={SkipBack} onClick={() => setUi({ cursor: 0, playing: false })} title="Na početak" />
         <Button
@@ -145,9 +145,9 @@ export function RoutePlaybackBar({ route }: { route: EnrichedRoute }) {
             onChange={(e) => setUi({ cursor: Number(e.target.value), playing: false })}
             className="h-1.5 w-full cursor-pointer accent-brand-600"
           />
-          <div className="mt-0.5 flex justify-between text-[10px] tabular-nums text-slate-400">
+          <div className="mt-0.5 flex justify-between text-xs tabular-nums text-slate-400">
             <span>{fmtTime(route.start)}</span>
-            <span className="font-semibold text-slate-700 dark:text-slate-200">{fmtTimeSec(startMs + cursor * 1000)}</span>
+            <span className="font-semibold text-secondary">{fmtTimeSec(startMs + cursor * 1000)}</span>
             <span>{fmtTime(route.end)}</span>
           </div>
         </div>
@@ -176,10 +176,10 @@ export function RoutePlaybackBar({ route }: { route: EnrichedRoute }) {
 function Metric({ icon: Icon, label, value, mono, highlight }: { icon: typeof Gauge; label: string; value: string; mono?: boolean; highlight?: boolean }) {
   return (
     <div className="min-w-0">
-      <div className="flex items-center justify-center gap-1 text-[9px] font-medium uppercase tracking-wider text-slate-400">
+      <div className="flex items-center justify-center gap-1 text-xs font-medium uppercase tracking-wider text-slate-400">
         <Icon size={10} /> {label}
       </div>
-      <div className={cn('truncate text-xs font-semibold text-slate-800 dark:text-slate-100', mono && 'font-mono text-[11px]', highlight && 'text-red-600 dark:text-red-400')}>{value}</div>
+      <div className={cn('truncate text-xs font-semibold text-primary', mono && 'font-mono text-xs', highlight && 'text-red-600 dark:text-red-400')}>{value}</div>
     </div>
   );
 }
@@ -218,7 +218,7 @@ export function RouteDetails({ route, onBack }: { route: EnrichedRoute; onBack?:
         {onBack && <Button size="icon-sm" variant="ghost" icon={ArrowLeft} onClick={onBack} title="Nazad na listu" />}
         <div className="min-w-0 flex-1">
           <div className="flex items-center gap-2">
-            <span className="text-[15px] font-bold text-slate-900 dark:text-white">{lk.reg(route.vehicleId)}</span>
+            <span className="text-[15px] font-bold text-primary">{lk.reg(route.vehicleId)}</span>
             <Badge tone={ROUTE_TYPE_TONE[route.type]}>{ROUTE_TYPE_LABELS[route.type]}</Badge>
           </div>
           <div className="truncate text-xs text-slate-500">
@@ -231,15 +231,15 @@ export function RouteDetails({ route, onBack }: { route: EnrichedRoute; onBack?:
       </div>
 
       <div className="relative rounded-xl border border-slate-200/80 p-3 dark:border-slate-800">
-        <div className="absolute bottom-7 left-[22px] top-7 w-px border-l-2 border-dashed border-slate-200 dark:border-slate-700" />
+        <div className="absolute bottom-7 left-[22px] top-7 w-px border-l-2 border-dashed border-primary" />
         <div className="relative flex gap-3">
           <div className="z-10 mt-0.5 flex h-5 w-5 items-center justify-center rounded-full bg-emerald-500 text-white ring-4 ring-white dark:ring-slate-900">
             <MapPin size={11} />
           </div>
           <div className="min-w-0 flex-1">
-            <div className="text-[11px] text-slate-400">Polazak · {fmtDateTime(route.start)}</div>
-            <div className="truncate text-[13px] font-medium text-slate-800 dark:text-slate-100">{route.startAddress}</div>
-            {route.startGeofence && <div className="text-[11px] text-brand-600 dark:text-brand-300">📍 {route.startGeofence.name}</div>}
+            <div className="text-xs text-slate-400">Polazak · {fmtDateTime(route.start)}</div>
+            <div className="truncate text-sm font-medium text-primary">{route.startAddress}</div>
+            {route.startGeofence && <div className="text-xs text-brand-600 dark:text-brand-300">📍 {route.startGeofence.name}</div>}
           </div>
         </div>
         <div className="relative mt-3 flex gap-3">
@@ -247,9 +247,9 @@ export function RouteDetails({ route, onBack }: { route: EnrichedRoute; onBack?:
             <MapPin size={11} />
           </div>
           <div className="min-w-0 flex-1">
-            <div className="text-[11px] text-slate-400">Dolazak · {fmtDateTime(route.end)}</div>
-            <div className="truncate text-[13px] font-medium text-slate-800 dark:text-slate-100">{route.endAddress}</div>
-            {route.endGeofence && <div className="text-[11px] text-brand-600 dark:text-brand-300">📍 {route.endGeofence.name}</div>}
+            <div className="text-xs text-slate-400">Dolazak · {fmtDateTime(route.end)}</div>
+            <div className="truncate text-sm font-medium text-primary">{route.endAddress}</div>
+            {route.endGeofence && <div className="text-xs text-brand-600 dark:text-brand-300">📍 {route.endGeofence.name}</div>}
           </div>
         </div>
       </div>
@@ -269,11 +269,11 @@ export function RouteDetails({ route, onBack }: { route: EnrichedRoute; onBack?:
       <div className="flex items-center gap-3 rounded-xl bg-slate-50 p-3 dark:bg-slate-800/50">
         <User size={16} className="text-slate-400" />
         <div className="min-w-0 flex-1">
-          <div className="text-[11px] text-slate-400">Identifikovani vozač</div>
-          <div className="text-[13px] font-medium">{lk.empName(route.driverId)}</div>
+          <div className="text-xs text-slate-400">Identifikovani vozač</div>
+          <div className="text-sm font-medium">{lk.empName(route.driverId)}</div>
         </div>
         <div className="w-40">
-          <div className="mb-0.5 text-[11px] text-slate-400">Klasifikacija {route.overridden && <span className="text-amber-600">(ručno)</span>}</div>
+          <div className="mb-0.5 text-xs text-slate-400">Klasifikacija {route.overridden && <span className="text-amber-600">(ručno)</span>}</div>
           <Select
             inputSize="sm"
             value={route.overridden ? route.type : ''}
@@ -291,13 +291,13 @@ export function RouteDetails({ route, onBack }: { route: EnrichedRoute; onBack?:
       </div>
 
       <div>
-        <div className="mb-2 text-[11px] font-semibold uppercase tracking-wider text-slate-400">Telemetrija</div>
+        <div className="mb-2 text-xs font-semibold uppercase tracking-wider text-slate-400">Telemetrija</div>
         <TelemetryChart routeId={route.id} start={route.start} />
       </div>
 
       <div>
         <div className="mb-2 flex items-center justify-between">
-          <div className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">Događaji na ruti</div>
+          <div className="text-xs font-semibold uppercase tracking-wider text-slate-400">Događaji na ruti</div>
           <Badge tone={events.length ? 'amber' : 'slate'}>{events.length}</Badge>
         </div>
         {events.length === 0 && <div className="rounded-xl border border-dashed border-slate-200 p-4 text-center text-xs text-slate-400 dark:border-slate-700">Bez zabeleženih događaja na ovoj ruti.</div>}
@@ -319,10 +319,10 @@ export function RouteDetails({ route, onBack }: { route: EnrichedRoute; onBack?:
                   </div>
                   <div className="min-w-0 flex-1">
                     <div className="flex items-center justify-between gap-2">
-                      <span className="text-[13px] font-semibold text-slate-800 dark:text-slate-100">{m.label}</span>
-                      <span className="text-[11px] tabular-nums text-slate-400">{fmtTime(e.timestamp)}</span>
+                      <span className="text-sm font-semibold text-primary">{m.label}</span>
+                      <span className="text-xs tabular-nums text-slate-400">{fmtTime(e.timestamp)}</span>
                     </div>
-                    <div className="text-xs text-slate-500 dark:text-slate-400">{e.description}</div>
+                    <div className="text-xs text-tertiary">{e.description}</div>
                   </div>
                 </button>
               </li>
@@ -337,10 +337,10 @@ export function RouteDetails({ route, onBack }: { route: EnrichedRoute; onBack?:
 function Stat({ icon: Icon, label, value, warn, good }: { icon: typeof Gauge; label: string; value: string; warn?: boolean; good?: boolean }) {
   return (
     <div className="rounded-xl border border-slate-100 bg-white p-2.5 dark:border-slate-800 dark:bg-slate-900">
-      <div className="flex items-center gap-1 text-[10px] font-medium uppercase tracking-wide text-slate-400">
+      <div className="flex items-center gap-1 text-xs font-medium uppercase tracking-wide text-slate-400">
         <Icon size={11} /> {label}
       </div>
-      <div className={cn('mt-0.5 text-[13px] font-semibold text-slate-800 dark:text-slate-100', warn && 'text-red-600 dark:text-red-400', good && 'text-emerald-600 dark:text-emerald-400')}>{value}</div>
+      <div className={cn('mt-0.5 text-sm font-semibold text-primary', warn && 'text-red-600 dark:text-red-400', good && 'text-emerald-600 dark:text-emerald-400')}>{value}</div>
     </div>
   );
 }

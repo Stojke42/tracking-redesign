@@ -34,12 +34,12 @@ export function EmployeesPage() {
   const rows = scope.employees.filter((e) => (!role || e.role === role) && (!group || e.groupIds.includes(group)) && (!status || e.status === status));
   const vehiclesOf = (e: Employee) => db.vehicles.filter((v) => v.defaultDriverId === e.id || db.driverIdentifications.some((i) => i.vehicleId === v.id && i.activeDriverId === e.id));
   const cols: Column<Employee>[] = [
-    { key: 'name', header: 'Ime i prezime', render: (e) => <div className="flex items-center gap-2.5"><Avatar name={`${e.firstName} ${e.lastName}`} size={30} color={e.status === 'inactive' ? '#94a3b8' : '#2b7fff'} /><div><div className="font-semibold text-slate-900 dark:text-white">{e.firstName} {e.lastName}</div><div className="text-[11px] text-slate-400">{e.position}</div></div></div>, sortValue: (e) => `${e.lastName} ${e.firstName}` },
+    { key: 'name', header: 'Ime i prezime', render: (e) => <div className="flex items-center gap-2.5"><Avatar name={`${e.firstName} ${e.lastName}`} size={30} color={e.status === 'inactive' ? '#94a3b8' : '#2b7fff'} /><div><div className="font-semibold text-primary">{e.firstName} {e.lastName}</div><div className="text-xs text-slate-400">{e.position}</div></div></div>, sortValue: (e) => `${e.lastName} ${e.firstName}` },
     { key: 'customer', header: 'Klijent', render: (e) => lk.customers.get(e.customerId)?.name, hideOnMobile: true },
     { key: 'group', header: 'Grupe', render: (e) => <div className="flex flex-wrap gap-1">{e.groupIds.map((g) => lk.groups.get(g)).filter(Boolean).map((g) => <Badge key={g!.id}>{g!.name}</Badge>)}</div> },
     { key: 'role', header: 'Uloga', render: (e) => <Badge tone={e.role === 'driver' ? 'slate' : 'blue'}>{ROLE_LABELS[e.role]}</Badge>, sortValue: (e) => e.role },
     { key: 'veh', header: 'Vozila', render: (e) => vehiclesOf(e).map((v) => v.registration).join(', ') || '—', hideOnMobile: true },
-    { key: 'rfid', header: 'RFID', render: (e) => { const c = e.rfidCardId ? db.inventory.find((i) => i.id === e.rfidCardId) : null; return c ? <span className="font-mono text-[11px]">{c.identifier}</span> : <span className="text-slate-300">—</span>; }, hideOnMobile: true },
+    { key: 'rfid', header: 'RFID', render: (e) => { const c = e.rfidCardId ? db.inventory.find((i) => i.id === e.rfidCardId) : null; return c ? <span className="font-mono text-xs">{c.identifier}</span> : <span className="text-slate-300">—</span>; }, hideOnMobile: true },
     { key: 'status', header: 'Nalog', render: (e) => <Badge tone={e.status === 'active' ? 'green' : 'slate'} dot>{e.status === 'active' ? 'Aktivan' : 'Deaktiviran'}</Badge>, sortValue: (e) => e.status },
     { key: 'last', header: 'Poslednja aktivnost', render: (e) => fmtRelative(last(e.id)), sortValue: (e) => last(e.id) ?? '', hideOnMobile: true },
   ];
@@ -61,9 +61,9 @@ export function EmployeesPage() {
         searchPlaceholder="Ime, email, pozicija…"
         toolbar={
           <>
-            <Select inputSize="sm" value={role} onChange={(e) => setRole(e.target.value)} className="!w-44"><option value="">Sve uloge</option>{(['customer_admin', 'fleet_admin', 'fleet_manager', 'driver'] as RoleKey[]).map((r) => <option key={r} value={r}>{ROLE_LABELS[r]}</option>)}</Select>
-            <Select inputSize="sm" value={group} onChange={(e) => setGroup(e.target.value)} className="!w-40"><option value="">Sve grupe</option>{scope.groups.map((g) => <option key={g.id} value={g.id}>{g.name}</option>)}</Select>
-            <Select inputSize="sm" value={status} onChange={(e) => setStatus(e.target.value)} className="!w-36"><option value="">Svi nalozi</option><option value="active">Aktivni</option><option value="inactive">Deaktivirani</option></Select>
+            <Select inputSize="sm" value={role} onChange={(e) => setRole(e.target.value)} className="w-44!"><option value="">Sve uloge</option>{(['customer_admin', 'fleet_admin', 'fleet_manager', 'driver'] as RoleKey[]).map((r) => <option key={r} value={r}>{ROLE_LABELS[r]}</option>)}</Select>
+            <Select inputSize="sm" value={group} onChange={(e) => setGroup(e.target.value)} className="w-40!"><option value="">Sve grupe</option>{scope.groups.map((g) => <option key={g.id} value={g.id}>{g.name}</option>)}</Select>
+            <Select inputSize="sm" value={status} onChange={(e) => setStatus(e.target.value)} className="w-36!"><option value="">Svi nalozi</option><option value="active">Aktivni</option><option value="inactive">Deaktivirani</option></Select>
           </>
         }
       />
@@ -139,7 +139,7 @@ export function EmployeeFormModal({ open, employee, onClose, onSaved }: { open: 
           <Field label="Email" required error={err('email')}><Input type="email" value={f.email} onChange={(e) => set('email', e.target.value)} /></Field>
           <Field label="Telefon"><Input value={f.phone} onChange={(e) => set('phone', e.target.value)} /></Field>
           <Field label="Pozicija"><Input value={f.position} onChange={(e) => set('position', e.target.value)} /></Field>
-          <Field label="Datum zaposlenja"><Input type="date" value={f.hiredAt.slice(0, 10)} onChange={(e) => set('hiredAt', new Date(e.target.value).toISOString())} /></Field>
+          <Field label="Datum zaposlenja"><Input type="date" value={f.hiredAt.slice(0, 10)} onChange={(e) => e.target.value && set('hiredAt', new Date(e.target.value).toISOString())} /></Field>
           <Field label="Adresa" className="col-span-2"><Input value={f.address} onChange={(e) => set('address', e.target.value)} /></Field>
           <Field label="Vozačke kategorije"><MultiSelect options={['AM', 'A', 'B', 'BE', 'C', 'CE', 'D', 'F'].map((c) => ({ value: c, label: c }))} value={f.licenseCategories} onChange={(v) => set('licenseCategories', v)} /></Field>
           <Field label="Status naloga"><Select value={f.status} onChange={(e) => set('status', e.target.value as Employee['status'])}><option value="active">Aktivan</option><option value="inactive">Deaktiviran</option></Select></Field>
@@ -154,18 +154,18 @@ export function EmployeeFormModal({ open, employee, onClose, onSaved }: { open: 
             </Select>
           </Field>
           <div>
-            <div className="mb-2 text-xs font-medium text-slate-600 dark:text-slate-300">Podrazumevana prava uloge</div>
+            <div className="mb-2 text-xs font-medium text-tertiary">Podrazumevana prava uloge</div>
             <div className="flex flex-wrap gap-1">{ROLE_PERMISSIONS[f.role].map((p) => <Badge key={p} tone="blue">{PERMISSION_LABELS[p]}</Badge>)}</div>
           </div>
           {(f.role === 'fleet_manager' || f.role === 'fleet_admin') && (
             <div>
-              <div className="mb-2 text-xs font-medium text-slate-600 dark:text-slate-300">Dodatna prava</div>
+              <div className="mb-2 text-xs font-medium text-tertiary">Dodatna prava</div>
               <div className="grid grid-cols-2 gap-2">
                 {GRANTABLE_PERMISSIONS.filter((p) => !ROLE_PERMISSIONS[f.role].includes(p)).map((p) => (
-                  <Checkbox key={p} checked={f.extraPermissions.includes(p)} disabled={!scope.can(p) || !!isSelf} onChange={(v) => set('extraPermissions', v ? [...f.extraPermissions, p] : f.extraPermissions.filter((x) => x !== p) as Permission[])} label={<span className="text-[13px]">{PERMISSION_LABELS[p]}</span>} />
+                  <Checkbox key={p} checked={f.extraPermissions.includes(p)} disabled={!scope.can(p) || !!isSelf} onChange={(v) => set('extraPermissions', v ? [...f.extraPermissions, p] : f.extraPermissions.filter((x) => x !== p) as Permission[])} label={<span className="text-sm">{PERMISSION_LABELS[p]}</span>} />
                 ))}
               </div>
-              <p className="mt-2 text-[11px] text-slate-400">Možete dodeliti samo prava koja i sami imate.</p>
+              <p className="mt-2 text-xs text-slate-400">Možete dodeliti samo prava koja i sami imate.</p>
             </div>
           )}
         </div>

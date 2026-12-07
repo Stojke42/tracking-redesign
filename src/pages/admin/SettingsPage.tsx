@@ -3,6 +3,7 @@ import { Database, Download, Moon, Palette, Plus, RotateCcw, Route as RouteIcon,
 import { Badge, Button, Card, CardHeader, Field, Input, PageHeader, Segmented, Select, Switch } from '@/components/ui';
 import { PageContainer } from '@/components/layout/AppShell';
 import { useScope } from '@/hooks/useScope';
+import { recordKey } from '@/lib/seed';
 import { useDb } from '@/store/db';
 import { useSession } from '@/store/session';
 import { toast } from '@/store/toast';
@@ -51,16 +52,16 @@ export function SettingsPage() {
           </div>
         </Card>
         <Card className="xl:col-span-2">
-          <CardHeader title="Pravila klasifikacije vožnji" subtitle="Tip vožnje se određuje na osnovu specijalnih lokacija polaska i dolaska" icon={RouteIcon} actions={scope.customers.length > 1 && <Select inputSize="sm" value={cust} onChange={(e) => setCust(e.target.value)} className="!w-56">{scope.customers.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</Select>} />
+          <CardHeader title="Pravila klasifikacije vožnji" subtitle="Tip vožnje se određuje na osnovu specijalnih lokacija polaska i dolaska" icon={RouteIcon} actions={scope.customers.length > 1 && <Select inputSize="sm" value={cust} onChange={(e) => setCust(e.target.value)} className="w-56!">{scope.customers.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</Select>} />
           <div className="mb-4 rounded-xl bg-slate-50 p-3 text-xs text-slate-600 dark:bg-slate-800/50 dark:text-slate-300">
             Poslovne lokacije: <b>poslovna, kancelarija, magacin, lokacija kupca</b>. Privatne: <b>privatna</b>. Podrazumevano: privatna → privatna = privatna vožnja, poslovna → poslovna = poslovna vožnja, ostalo = neklasifikovano. Prilagođena pravila imaju prioritet; ručna klasifikacija pojedinačne vožnje ima najveći prioritet.
           </div>
           <ul className="divide-y divide-slate-100 dark:divide-slate-800">
             {rules.map((r) => (
-              <li key={r.id} className="flex flex-wrap items-center gap-2 py-2.5 text-[13px]">
+              <li key={r.id} className="flex flex-wrap items-center gap-2 py-2.5 text-sm">
                 <Badge>{CLASS_LABEL[r.from]}</Badge><span className="text-slate-400">→</span><Badge>{CLASS_LABEL[r.to]}</Badge><span className="text-slate-400">=</span>
                 <Badge tone={r.result === 'business' ? 'blue' : r.result === 'private' ? 'violet' : 'slate'}>{ROUTE_TYPE_LABELS[r.result]} vožnja</Badge>
-                {r.builtIn ? <span className="ml-auto text-[11px] text-slate-400">ugrađeno pravilo</span> : (
+                {r.builtIn ? <span className="ml-auto text-xs text-slate-400">ugrađeno pravilo</span> : (
                   <Button size="xs" variant="ghost" icon={Trash2} className="ml-auto text-red-600" onClick={() => remove('classificationRules', r.id, 'settings.manage', 'Obrisano pravilo klasifikacije') && toast.success('Pravilo obrisano', 'Klasifikacija vožnji je ponovo izračunata.')}>Ukloni</Button>
                 )}
               </li>
@@ -103,7 +104,13 @@ export function SettingsPage() {
                   try {
                     const data = JSON.parse(await f.text());
                     if (!data.vehicles || !data.customers) throw new Error('Neispravan format');
-                    useDb.setState({ db: { ...db, ...data } });
+                    const next = { ...db, ...data } as typeof db;
+                    // imported dates are real dates: none of them moves when the demo day changes
+                    const keys = [
+                      ...(['vehicles', 'gpsDevices', 'inventory', 'maintenance', 'notifications', 'reportTemplates', 'activityLog'] as const).flatMap((k) => (next[k] as { id: string }[]).map((x) => recordKey(k, x.id))),
+                      ...next.driverIdentifications.map((d) => recordKey('driverIdentifications', d.vehicleId)),
+                    ];
+                    useDb.setState({ db: next, touched: keys });
                     toast.success('Podaci uvezeni', f.name);
                   } catch (err) {
                     toast.error('Uvoz nije uspeo', String(err));

@@ -178,15 +178,15 @@ function Donut({ data }: { data: { name: string; value: number; color: string }[
           </PieChart>
         </ResponsiveContainer>
         <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center">
-          <div className="text-xl font-semibold text-slate-900 dark:text-white">{total}</div>
-          <div className="text-[10px] uppercase text-slate-400">ukupno</div>
+          <div className="text-xl font-semibold text-primary">{total}</div>
+          <div className="text-xs uppercase text-slate-400">ukupno</div>
         </div>
       </div>
       <ul className="min-w-0 flex-1 space-y-1.5">
         {data.map((d) => (
           <li key={d.name} className="flex items-center gap-2 text-xs">
-            <span className="h-2.5 w-2.5 shrink-0 rounded-sm" style={{ background: d.color }} />
-            <span className="flex-1 truncate text-slate-600 dark:text-slate-300">{d.name}</span>
+            <span className="h-2.5 w-2.5 shrink-0 rounded-xs" style={{ background: d.color }} />
+            <span className="flex-1 truncate text-tertiary">{d.name}</span>
             <b className="tabular-nums">{d.value}</b>
             <span className="w-9 text-right tabular-nums text-slate-400">{total ? Math.round((d.value / total) * 100) : 0}%</span>
           </li>

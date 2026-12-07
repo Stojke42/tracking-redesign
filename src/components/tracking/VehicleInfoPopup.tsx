@@ -35,7 +35,7 @@ export function VehicleInfoPopup({ v, live }: { v: Vehicle; live: VehicleLive })
           <Icon size={20} />
         </div>
         <div className="min-w-0">
-          <div className="text-[15px] font-bold text-slate-900 dark:text-white">{v.registration}</div>
+          <div className="text-[15px] font-bold text-primary">{v.registration}</div>
           <div className="truncate text-xs text-slate-500">
             {v.name} · {VEHICLE_TYPE_LABELS[v.type]}
           </div>
@@ -49,20 +49,20 @@ export function VehicleInfoPopup({ v, live }: { v: Vehicle; live: VehicleLive })
         <Row icon={Info} label="Grupa" value={groups.get(v.groupId)?.name ?? '—'} />
         <Row icon={History} label="Kilometraža" value={fmtKm(live.odometer, 0)} />
         <div className="col-span-2">
-          <div className="mb-1 flex items-center justify-between text-[11px] text-slate-500">
+          <div className="mb-1 flex items-center justify-between text-xs text-slate-500">
             <span className="flex items-center gap-1">
               <Fuel size={12} /> Nivo goriva
             </span>
-            <span className="font-semibold text-slate-800 dark:text-slate-100">
+            <span className="font-semibold text-primary">
               {fmtNum(live.fuel, 1)} L / {v.tankCapacity} L
             </span>
           </div>
           <ProgressBar value={fuelPct} tone={fuelPct < 20 ? 'red' : fuelPct < 35 ? 'amber' : 'green'} />
         </div>
       </div>
-      <div className="flex items-center gap-1.5 border-t border-slate-100 bg-slate-50/70 px-3.5 py-2.5 text-[11px] dark:border-slate-800 dark:bg-slate-800/40">
+      <div className="flex items-center gap-1.5 border-t border-slate-100 bg-slate-50/70 px-3.5 py-2.5 text-xs dark:border-slate-800 dark:bg-slate-800/40">
         <span className="h-2 w-2 rounded-full" style={{ background: m.color }} />
-        <span className="font-medium text-slate-600 dark:text-slate-300">{m.label}</span>
+        <span className="font-medium text-tertiary">{m.label}</span>
         <span className="ml-auto font-mono text-slate-400">
           {live.lat.toFixed(5)}, {live.lng.toFixed(5)}
         </span>
@@ -86,10 +86,10 @@ export function VehicleInfoPopup({ v, live }: { v: Vehicle; live: VehicleLive })
 function Row({ icon: Icon, label, value }: { icon: typeof Info; label: string; value: React.ReactNode }) {
   return (
     <div className="min-w-0">
-      <div className="flex items-center gap-1 text-[10px] font-medium uppercase tracking-wide text-slate-400">
+      <div className="flex items-center gap-1 text-xs font-medium uppercase tracking-wide text-slate-400">
         <Icon size={11} /> {label}
       </div>
-      <div className="mt-0.5 truncate text-slate-800 dark:text-slate-100">{value}</div>
+      <div className="mt-0.5 truncate text-primary">{value}</div>
     </div>
   );
 }

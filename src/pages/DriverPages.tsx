@@ -66,13 +66,13 @@ export function DriverDashboard() {
                 </div>
                 <div className="text-sm text-slate-500">{vehicle.name} · {lk.groups.get(vehicle.groupId)?.name}</div>
                 <div className="mt-4 grid grid-cols-2 gap-3 text-sm">
-                  <div><div className="text-[11px] text-slate-400">Brzina</div><b>{live.speed} km/h</b></div>
-                  <div><div className="text-[11px] text-slate-400">Kontakt</div><b>{live.ignition ? 'Uključen' : 'Isključen'}</b></div>
-                  <div><div className="text-[11px] text-slate-400">Kilometraža</div><b>{fmtKm(live.odometer, 0)}</b></div>
-                  <div><div className="text-[11px] text-slate-400">Poslednji podatak</div><b>{fmtRelative(live.lastUpdate)}</b></div>
+                  <div><div className="text-xs text-slate-400">Brzina</div><b>{live.speed} km/h</b></div>
+                  <div><div className="text-xs text-slate-400">Kontakt</div><b>{live.ignition ? 'Uključen' : 'Isključen'}</b></div>
+                  <div><div className="text-xs text-slate-400">Kilometraža</div><b>{fmtKm(live.odometer, 0)}</b></div>
+                  <div><div className="text-xs text-slate-400">Poslednji podatak</div><b>{fmtRelative(live.lastUpdate)}</b></div>
                 </div>
                 <div className="mt-3">
-                  <div className="mb-1 flex justify-between text-[11px] text-slate-400"><span>Gorivo</span><span>{fmtNum(live.fuel, 1)} / {vehicle.tankCapacity} L</span></div>
+                  <div className="mb-1 flex justify-between text-xs text-slate-400"><span>Gorivo</span><span>{fmtNum(live.fuel, 1)} / {vehicle.tankCapacity} L</span></div>
                   <ProgressBar value={(live.fuel / vehicle.tankCapacity) * 100} tone="green" />
                 </div>
                 <div className="mt-4 flex items-center gap-1.5 text-xs text-emerald-600"><Nfc size={14} /> Identifikovani ste kao aktivni vozač ({ident?.method === 'rfid' ? 'RFID' : 'podrazumevani vozač'})</div>
@@ -130,7 +130,7 @@ export function DriverDashboard() {
           <ul className="divide-y divide-slate-100 dark:divide-slate-800">
             {routes.slice().sort((a, b) => b.start.localeCompare(a.start)).slice(0, 6).map((r) => (
               <li key={r.id}>
-                <button className="flex w-full items-center gap-3 py-2 text-left text-[13px] hover:bg-slate-50 dark:hover:bg-slate-800/50" onClick={() => { useUi.getState().selectRoute(r.id); nav('/driver/trips'); }}>
+                <button className="flex w-full items-center gap-3 py-2 text-left text-sm hover:bg-primary_hover/50" onClick={() => { useUi.getState().selectRoute(r.id); nav('/driver/trips'); }}>
                   <b className="w-24">{lk.reg(r.vehicleId)}</b>
                   <span className="w-32 text-slate-500">{new Date(r.start).toLocaleString('sr-Latn-RS', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })}</span>
                   <span className="flex-1 truncate">{r.startAddress} → {r.endAddress}</span>
@@ -172,12 +172,12 @@ export function DriverTripsPage() {
           <EmptyState icon={RouteIcon} title="Nema vožnji u periodu" description="Izaberite drugi period." />
         )}
       </div>
-      <div className="relative min-h-[380px] flex-1 border-l border-slate-200/80 dark:border-slate-800">
-        <FleetMap toggles={['events']} overlay={route && <div className="pointer-events-none absolute inset-x-3 bottom-5 z-[500] flex justify-center"><RoutePlaybackBar route={route} /></div>}>
+      <div className="relative min-h-[380px] flex-1 border-l border-secondary">
+        <FleetMap toggles={['events']} overlay={route && <div className="pointer-events-none absolute inset-x-3 bottom-5 z-500 flex justify-center"><RoutePlaybackBar route={route} /></div>}>
           {route && <RouteLayer routeId={route.id} events={routeEvents(route.id)} showEvents={ui.mapToggles.events} cursor={ui.cursor} vehicleType={lk.vehicles.get(route.vehicleId)?.type} highlightEventId={ui.highlightEventId} />}
           <FitBounds points={fit} nonce={route?.id ?? 'none'} />
         </FleetMap>
-        {!route && <div className="pointer-events-none absolute left-1/2 top-1/2 z-[500] -translate-x-1/2 -translate-y-1/2 rounded-xl bg-white/95 px-4 py-2 text-sm text-slate-600 shadow-panel dark:bg-slate-900/95 dark:text-slate-300">Izaberite vožnju za prikaz na mapi</div>}
+        {!route && <div className="pointer-events-none absolute left-1/2 top-1/2 z-500 -translate-x-1/2 -translate-y-1/2 rounded-xl bg-white/95 px-4 py-2 text-sm text-slate-600 shadow-lg dark:bg-slate-900/95 dark:text-slate-300">Izaberite vožnju za prikaz na mapi</div>}
       </div>
     </div>
   );

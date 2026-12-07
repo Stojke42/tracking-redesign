@@ -56,7 +56,7 @@ export function EmployeeProfilePage() {
           <Avatar name={name} size={64} color={e.status === 'active' ? '#2b7fff' : '#94a3b8'} />
           <div className="min-w-0 flex-1">
             <div className="flex flex-wrap items-center gap-2">
-              <h1 className="text-xl font-semibold text-slate-900 dark:text-white">{name}</h1>
+              <h1 className="text-xl font-semibold text-primary">{name}</h1>
               <Badge tone="blue">{ROLE_LABELS[e.role]}</Badge>
               <Badge tone={e.status === 'active' ? 'green' : 'slate'} dot>{e.status === 'active' ? 'Aktivan' : 'Deaktiviran'}</Badge>
             </div>
@@ -89,15 +89,15 @@ export function EmployeeProfilePage() {
         <Card>
           <CardHeader title="Uloga i prava" icon={ShieldCheck} />
           <div className="flex flex-wrap gap-1">{perms.map((p) => <Badge key={p} tone={e.extraPermissions.includes(p) ? 'violet' : 'blue'}>{PERMISSION_LABELS[p]}</Badge>)}</div>
-          {e.extraPermissions.length > 0 && <p className="mt-2 text-[11px] text-violet-600">Ljubičasto: dodatna prava dodeljena pojedinačno</p>}
+          {e.extraPermissions.length > 0 && <p className="mt-2 text-xs text-violet-600">Ljubičasto: dodatna prava dodeljena pojedinačno</p>}
         </Card>
         <Card>
           <CardHeader title="Grupe i RFID" icon={Nfc} />
-          <div className="mb-3 flex flex-wrap gap-1">{e.groupIds.map((g) => lk.groups.get(g)).filter(Boolean).map((g) => <Badge key={g!.id}><span className="mr-1 inline-block h-2 w-2 rounded-sm" style={{ background: g!.color }} />{g!.name}</Badge>)}</div>
+          <div className="mb-3 flex flex-wrap gap-1">{e.groupIds.map((g) => lk.groups.get(g)).filter(Boolean).map((g) => <Badge key={g!.id}><span className="mr-1 inline-block h-2 w-2 rounded-xs" style={{ background: g!.color }} />{g!.name}</Badge>)}</div>
           {rfid ? (
             <div className="flex items-center gap-3 rounded-xl bg-slate-50 p-3 dark:bg-slate-800/60">
               <Nfc size={20} className="text-brand-600" />
-              <div><div className="font-mono text-sm font-semibold">{rfid.identifier}</div><div className="text-[11px] text-slate-400">{String(rfid.attributes.format ?? '')}</div></div>
+              <div><div className="font-mono text-sm font-semibold">{rfid.identifier}</div><div className="text-xs text-slate-400">{String(rfid.attributes.format ?? '')}</div></div>
             </div>
           ) : <p className="text-xs text-slate-400">Nema dodeljenu RFID karticu.</p>}
         </Card>
@@ -105,7 +105,7 @@ export function EmployeeProfilePage() {
           <CardHeader title="Dodeljena vozila" icon={Car} />
           <ul className="space-y-1.5">
             {vehicles.map((v) => (
-              <li key={v.id}><button onClick={() => scope.can('garage.view') && nav(`/garage/vehicles/${v.id}`)} className="flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left hover:bg-slate-50 dark:hover:bg-slate-800"><Car size={15} className="text-slate-400" /><b className="text-[13px]">{v.registration}</b><span className="text-xs text-slate-500">{v.name}</span>{v.defaultDriverId === e.id && <Badge className="ml-auto">podrazumevani</Badge>}</button></li>
+              <li key={v.id}><button onClick={() => scope.can('garage.view') && nav(`/garage/vehicles/${v.id}`)} className="flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left hover:bg-primary_hover"><Car size={15} className="text-slate-400" /><b className="text-sm">{v.registration}</b><span className="text-xs text-slate-500">{v.name}</span>{v.defaultDriverId === e.id && <Badge className="ml-auto">podrazumevani</Badge>}</button></li>
             ))}
             {vehicles.length === 0 && <li className="text-xs text-slate-400">Nema dodeljenih vozila.</li>}
           </ul>
@@ -116,7 +116,7 @@ export function EmployeeProfilePage() {
             {mine.slice(0, 8).map((r) => (
               <li key={r.id}>
                 <button
-                  className="flex w-full items-center gap-3 py-2 text-left text-[13px] hover:bg-slate-50 dark:hover:bg-slate-800/50"
+                  className="flex w-full items-center gap-3 py-2 text-left text-sm hover:bg-primary_hover/50"
                   onClick={() => {
                     setUi({ selectedVehicleIds: [r.vehicleId], reportPanelOpen: true, filters: { ...useUi.getState().filters, dateFrom: r.start.slice(0, 10), dateTo: r.start.slice(0, 10) } });
                     selectRoute(r.id);

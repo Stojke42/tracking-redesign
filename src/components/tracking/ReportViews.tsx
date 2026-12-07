@@ -36,8 +36,8 @@ function SummaryStrip({ items }: { items: { label: string; value: string }[] }) 
     <div className="grid grid-cols-4 gap-px overflow-hidden rounded-xl border border-slate-200/80 bg-slate-200/80 dark:border-slate-800 dark:bg-slate-800">
       {items.map((i) => (
         <div key={i.label} className="bg-white px-2.5 py-2 dark:bg-slate-900">
-          <div className="truncate text-[10px] font-medium uppercase tracking-wide text-slate-400">{i.label}</div>
-          <div className="truncate text-sm font-semibold text-slate-900 dark:text-white">{i.value}</div>
+          <div className="truncate text-xs font-medium uppercase tracking-wide text-slate-400">{i.label}</div>
+          <div className="truncate text-sm font-semibold text-primary">{i.value}</div>
         </div>
       ))}
     </div>
@@ -76,7 +76,7 @@ export function RoutesView({ compact }: { compact?: boolean }) {
         ]}
       />
       {routes.length === 0 ? (
-        <div className="flex-1 rounded-xl border border-dashed border-slate-200 dark:border-slate-700">
+        <div className="flex-1 rounded-xl border border-dashed border-primary">
           <EmptyState
             icon={RouteIcon}
             title="Nema vožnji za izabrani period"
@@ -113,11 +113,11 @@ export function EventFilter({ value, onChange, counts }: { value: string[]; onCh
             key={t}
             onClick={() => onChange(on ? value.filter((x) => x !== t) : [...value, t])}
             className={cn(
-              'flex items-center gap-1.5 rounded-full px-2 py-1 text-[11px] font-medium ring-1 ring-inset transition',
+              'flex items-center gap-1.5 rounded-full px-2 py-1 text-xs font-medium ring-1 ring-inset transition',
               on ? 'bg-white text-slate-800 ring-slate-300 dark:bg-slate-800 dark:text-slate-100 dark:ring-slate-600' : 'bg-slate-50 text-slate-400 ring-slate-200 dark:bg-slate-900 dark:ring-slate-800',
             )}
           >
-            <span className="flex h-3.5 w-3.5 items-center justify-center rounded" style={{ background: on ? m.color : '#cbd5e1' }}>
+            <span className="flex h-3.5 w-3.5 items-center justify-center rounded-sm" style={{ background: on ? m.color : '#cbd5e1' }}>
               <m.icon size={9} color="white" />
             </span>
             {m.label}
@@ -170,7 +170,7 @@ export function EventsView({ compact }: { compact?: boolean }) {
       : ([
           { key: 'driver', header: 'Vozač', render: (e) => lk.empName(e.driverId), sortValue: (e) => lk.empName(e.driverId) },
           { key: 'desc', header: 'Opis', render: (e) => <span className="block max-w-[360px] truncate" title={e.description}>{e.description}</span> },
-          { key: 'pos', header: 'GPS', render: (e) => <span className="font-mono text-[11px] text-slate-500">{e.lat.toFixed(4)}, {e.lng.toFixed(4)}</span>, hideOnMobile: true },
+          { key: 'pos', header: 'GPS', render: (e) => <span className="font-mono text-xs text-slate-500">{e.lat.toFixed(4)}, {e.lng.toFixed(4)}</span>, hideOnMobile: true },
         ] as Column<DrivingEvent>[])),
     { key: 'sev', header: 'Ozbiljnost', render: (e) => <Badge tone={SEVERITY_TONE[e.severity]}>{SEVERITY_LABELS[e.severity]}</Badge>, sortValue: (e) => ({ low: 0, medium: 1, high: 2 })[e.severity] },
   ];
@@ -297,7 +297,7 @@ export function FuelView({ compact }: { compact?: boolean }) {
       <div className="flex flex-wrap items-center gap-2">
         <DateRangePicker from={f.dateFrom} to={f.dateTo} onChange={(a, b) => setF({ dateFrom: a, dateTo: b })} />
         <div className="ml-auto flex gap-2">
-          <Select inputSize="sm" value={cls} onChange={(e) => setCls(e.target.value as typeof cls)} className="!w-40">
+          <Select inputSize="sm" value={cls} onChange={(e) => setCls(e.target.value as typeof cls)} className="w-40!">
             <option value="">Sve promene</option>
             <option value="refueling">Točenja</option>
             <option value="fuel_loss">Mogući gubici</option>
@@ -315,10 +315,10 @@ export function FuelView({ compact }: { compact?: boolean }) {
       />
       <div className="rounded-xl border border-slate-200/80 p-3 dark:border-slate-800">
         <div className="mb-2 flex items-center justify-between gap-2">
-          <div className="flex items-center gap-1.5 text-xs font-semibold text-slate-700 dark:text-slate-200">
+          <div className="flex items-center gap-1.5 text-xs font-semibold text-secondary">
             <Fuel size={14} className="text-emerald-500" /> Nivo goriva kroz vreme
           </div>
-          <Select inputSize="sm" value={cv} onChange={(e) => setChartVehicle(e.target.value)} className="!w-36">
+          <Select inputSize="sm" value={cv} onChange={(e) => setChartVehicle(e.target.value)} className="w-36!">
             {vehicleOptions.map((v) => (
               <option key={v.id} value={v.id}>
                 {v.registration}
@@ -454,12 +454,12 @@ export function AddressSearchView({ compact }: { compact?: boolean }) {
             onKeyDown={(e) => e.key === 'Enter' && run()}
           />
           {focus && suggestions.length > 0 && (
-            <div className="absolute left-0 right-0 top-full z-20 mt-1 animate-pop rounded-xl border border-slate-200 bg-white p-1 shadow-panel dark:border-slate-700 dark:bg-slate-900">
+            <div className="absolute left-0 right-0 top-full z-20 mt-1 animate-pop rounded-xl border border-slate-200 bg-white p-1 shadow-lg dark:border-slate-700 dark:bg-slate-900">
               {suggestions.map((s) => (
-                <button key={s.id} onClick={() => choose(s)} className="flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-left text-[13px] hover:bg-slate-50 dark:hover:bg-slate-800">
+                <button key={s.id} onClick={() => choose(s)} className="flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-left text-sm hover:bg-primary_hover">
                   <MapPin size={13} className="text-slate-400" />
                   <span className="flex-1 truncate">{s.label}</span>
-                  <span className="text-[10px] text-slate-400">{s.kind === 'city' ? 'mesto' : s.kind === 'street' ? 'ulica / put' : 'adresa'}</span>
+                  <span className="text-xs text-slate-400">{s.kind === 'city' ? 'mesto' : s.kind === 'street' ? 'ulica / put' : 'adresa'}</span>
                 </button>
               ))}
             </div>
@@ -502,12 +502,12 @@ export function AddressSearchView({ compact }: { compact?: boolean }) {
             </Button>
           </div>
         </div>
-        <p className="mt-2 text-[11px] text-slate-400">Pretražuje GPS tačke ruta za {ids.size} vozila.</p>
+        <p className="mt-2 text-xs text-slate-400">Pretražuje GPS tačke ruta za {ids.size} vozila.</p>
       </div>
       {target && (
         <div className="flex items-center justify-between gap-2 text-xs">
           <span className="text-slate-500">
-            <b className="text-slate-800 dark:text-slate-100">{hits.length}</b> prolazaka · {new Set(hits.map((h) => h.vehicleId)).size} vozila
+            <b className="text-primary">{hits.length}</b> prolazaka · {new Set(hits.map((h) => h.vehicleId)).size} vozila
           </span>
           {hits.length > 0 && (
             <Button size="xs" variant="outline" icon={RouteIcon} onClick={() => setUi({ highlightRouteIds: hits.map((h) => h.routeId), selectedRouteId: null })}>
@@ -533,7 +533,7 @@ export function AddressSearchView({ compact }: { compact?: boolean }) {
           empty={<EmptyState icon={MapPin} title="Nijedno vozilo nije prošlo ovuda" description="Povećajte radijus ili period pretrage." />}
         />
       ) : (
-        <div className="flex-1 rounded-xl border border-dashed border-slate-200 dark:border-slate-700">
+        <div className="flex-1 rounded-xl border border-dashed border-primary">
           <EmptyState icon={Search} title="Pretraga prolaska kroz lokaciju" description="Unesite adresu da biste videli koja izabrana vozila su prošla kroz tu lokaciju i u koje vreme." />
         </div>
       )}

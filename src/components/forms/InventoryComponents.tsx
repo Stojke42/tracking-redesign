@@ -20,7 +20,7 @@ export function ValidityCell({ date }: { date: string | null }) {
   return (
     <span className={days < 0 ? 'font-semibold text-red-600' : days <= 30 ? 'font-semibold text-amber-600' : ''}>
       {fmtDate(date)}
-      {days < 0 ? <span className="ml-1 text-[10px]">(isteklo)</span> : days <= 30 ? <span className="ml-1 text-[10px]">(za {days} d)</span> : null}
+      {days < 0 ? <span className="ml-1 text-xs">(isteklo)</span> : days <= 30 ? <span className="ml-1 text-xs">(za {days} d)</span> : null}
     </span>
   );
 }
@@ -169,7 +169,7 @@ export function InventoryDetailDrawer({ item, onClose, onEdit }: { item: Invento
         />
         {cfg.assignTo === 'vehicle' && canManage && (
           <div className="rounded-xl border border-slate-200/80 p-3.5 dark:border-slate-800">
-            <div className="mb-2 text-[11px] font-semibold uppercase tracking-wider text-slate-400">Dodela vozilu</div>
+            <div className="mb-2 text-xs font-semibold uppercase tracking-wider text-slate-400">Dodela vozilu</div>
             <div className="flex gap-2">
               <Select inputSize="sm" value={assignTo} onChange={(e) => setAssignTo(e.target.value)}>
                 <option value="">— izaberite vozilo —</option>
@@ -181,13 +181,13 @@ export function InventoryDetailDrawer({ item, onClose, onEdit }: { item: Invento
           </div>
         )}
         <div>
-          <div className="mb-2 text-[11px] font-semibold uppercase tracking-wider text-slate-400">Istorija dodela</div>
+          <div className="mb-2 text-xs font-semibold uppercase tracking-wider text-slate-400">Istorija dodela</div>
           <ol className="relative space-y-3 border-l-2 border-slate-100 pl-4 dark:border-slate-800">
             {[...item.history].reverse().map((h, i) => (
               <li key={i} className="relative">
-                <span className={`absolute -left-[21px] top-1 h-2.5 w-2.5 rounded-full ring-4 ring-white dark:ring-slate-900 ${h.action === 'assigned' ? 'bg-emerald-500' : h.action === 'unassigned' ? 'bg-red-500' : 'bg-slate-400'}`} />
-                <div className="text-[13px] font-medium text-slate-800 dark:text-slate-100">{h.note}{h.vehicleId && h.action === 'assigned' && !h.note.includes(lk.reg(h.vehicleId)) ? ` – ${lk.reg(h.vehicleId)}` : ''}</div>
-                <div className="text-[11px] text-slate-400">{fmtDateTime(h.date)} · {h.user}</div>
+                <span className={`absolute left-[-21px] top-1 h-2.5 w-2.5 rounded-full ring-4 ring-white dark:ring-slate-900 ${h.action === 'assigned' ? 'bg-emerald-500' : h.action === 'unassigned' ? 'bg-red-500' : 'bg-slate-400'}`} />
+                <div className="text-sm font-medium text-primary">{h.note}{h.vehicleId && h.action === 'assigned' && !h.note.includes(lk.reg(h.vehicleId)) ? ` – ${lk.reg(h.vehicleId)}` : ''}</div>
+                <div className="text-xs text-slate-400">{fmtDateTime(h.date)} · {h.user}</div>
               </li>
             ))}
             {item.history.length === 0 && <li className="text-xs text-slate-400">Nema zabeleženih promena.</li>}
@@ -211,7 +211,7 @@ export function InventoryList({ category, vehicleId, compact }: { category: Inve
   const rows = all.filter((i) => i.category === category && scopedIds.has(i.id) && (!vehicleId || i.vehicleId === vehicleId) && (!status || i.status === status) && (!vehicleFilter || i.vehicleId === vehicleFilter));
   const open = rows.find((r) => r.id === openId) ?? all.find((r) => r.id === openId) ?? null;
   const cols: Column<InventoryItem>[] = [
-    { key: 'name', header: 'Naziv', render: (i) => <span className="font-semibold text-slate-900 dark:text-white">{i.name}</span>, sortValue: (i) => i.name },
+    { key: 'name', header: 'Naziv', render: (i) => <span className="font-semibold text-primary">{i.name}</span>, sortValue: (i) => i.name },
     { key: 'id', header: 'Identifikator', render: (i) => <span className="font-mono text-xs">{i.identifier}</span>, sortValue: (i) => i.identifier, hideOnMobile: true },
     ...(!vehicleId ? [{ key: 'veh', header: cfg.assignTo === 'vehicle' ? 'Vozilo' : 'Zaposleni', render: (i: InventoryItem) => (cfg.assignTo === 'vehicle' ? (i.vehicleId ? <b className="font-semibold">{lk.reg(i.vehicleId)}</b> : <span className="text-slate-400">—</span>) : lk.empName(i.employeeId)), sortValue: (i: InventoryItem) => (cfg.assignTo === 'vehicle' ? lk.reg(i.vehicleId) : lk.empName(i.employeeId)) }] : []),
     ...cfg.columns.slice(0, compact ? 1 : 3).map((k) => {
@@ -233,12 +233,12 @@ export function InventoryList({ category, vehicleId, compact }: { category: Inve
         dense
         toolbar={
           <>
-            <Select inputSize="sm" value={status} onChange={(e) => setStatus(e.target.value)} className="!w-40">
+            <Select inputSize="sm" value={status} onChange={(e) => setStatus(e.target.value)} className="w-40!">
               <option value="">Svi statusi</option>
               {cfg.statuses.map((s) => <option key={s} value={s}>{INVENTORY_STATUS_LABELS[s]?.label ?? s}</option>)}
             </Select>
             {!vehicleId && cfg.assignTo === 'vehicle' && (
-              <Select inputSize="sm" value={vehicleFilter} onChange={(e) => setVehicleFilter(e.target.value)} className="!w-40">
+              <Select inputSize="sm" value={vehicleFilter} onChange={(e) => setVehicleFilter(e.target.value)} className="w-40!">
                 <option value="">Sva vozila</option>
                 {scope.vehicles.map((v) => <option key={v.id} value={v.id}>{v.registration}</option>)}
               </Select>

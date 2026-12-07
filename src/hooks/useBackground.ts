@@ -7,12 +7,14 @@ import { computeLive, MOVING_IDS } from '@/lib/sim';
 import { computeScope } from '@/lib/scope';
 import { toast } from '@/store/toast';
 import type { ReportTemplate } from '@/types';
+import { DEFAULT_CRON, nextCronRun } from '@/lib/cron';
 
 /** Applies the light / dark theme class. */
 export function useThemeClass() {
   const theme = useSession((s) => s.theme);
   useEffect(() => {
     document.documentElement.classList.toggle('dark', theme === 'dark');
+    document.documentElement.classList.toggle('dark-mode', theme === 'dark');
   }, [theme]);
 }
 
@@ -33,26 +35,35 @@ export function useLiveSimulation() {
   }, []);
 }
 
+/** Open-road speed limit outside settlements (km/h), the reference for percent-based speeding rules. */
+const OPEN_ROAD_LIMIT = 80;
+
 function simulateAlert() {
   const { db, addNotifications } = useDb.getState();
   const positions = useLive.getState().positions;
   const rules = db.alerts.filter((a) => a.enabled && (a.category === 'speeding' || a.category === 'rpm'));
   if (!rules.length) return;
   const rule = rules[Math.floor(Math.random() * rules.length)];
-  const candidates = db.vehicles.filter(
+  const inRule = db.vehicles.filter(
     (v) => v.customerId === rule.customerId && MOVING_IDS.has(v.id) && (rule.vehicleIds.includes(v.id) || rule.groupIds.includes(v.groupId) || (!rule.vehicleIds.length && !rule.groupIds.length)),
   );
-  if (!candidates.length) return;
-  const v = candidates[Math.floor(Math.random() * candidates.length)];
+  // The alarm is raised only for a vehicle whose live reading really breaks the rule, so the message matches the map.
+  // Without road data, percent mode measures against the open-road limit outside settlements.
+  const limit = rule.category === 'speeding' ? (rule.thresholdMode === 'percent' ? OPEN_ROAD_LIMIT : rule.threshold ?? db.settings.defaultSpeedLimit) : 0;
+  const allowed = rule.thresholdMode === 'percent' ? limit * (1 + (rule.threshold ?? 20) / 100) : limit;
+  const breaking = inRule.filter((v) => {
+    const p = positions[v.id];
+    if (!p?.ignition) return false;
+    return rule.category === 'speeding' ? p.speed > allowed : p.rpm > (rule.max ?? 2200) || (p.rpm > 0 && p.rpm < (rule.min ?? 0));
+  });
+  if (!breaking.length) return;
+  const v = breaking[Math.floor(Math.random() * breaking.length)];
   const live = positions[v.id];
   let message: string;
   if (rule.category === 'speeding') {
-    const limit = rule.thresholdMode === 'percent' ? 80 : rule.threshold ?? 130;
-    const actual = rule.thresholdMode === 'percent' ? Math.round(limit * (1 + (rule.threshold ?? 20) / 100) + 3 + Math.random() * 10) : limit + 4 + Math.round(Math.random() * 18);
-    message = `Prekoračenje brzine za ${actual - limit} km/h. Stvarna brzina: ${actual} km/h. Ograničenje: ${limit} km/h.`;
+    message = `Prekoračenje brzine za ${live.speed - limit} km/h. Stvarna brzina: ${live.speed} km/h. Ograničenje: ${limit} km/h.`;
   } else {
-    const rpm = (rule.max ?? 2200) + 150 + Math.round(Math.random() * 600);
-    message = `Prekoračen dozvoljeni broj obrtaja: ${rpm.toLocaleString('de-DE')} RPM duže od ${rule.duration} s.`;
+    message = `Obrtaji motora van dozvoljenog opsega: ${live.rpm.toLocaleString('de-DE')} RPM duže od ${rule.duration} s.`;
   }
   const now = new Date().toISOString();
   addNotifications(
@@ -65,7 +76,7 @@ function simulateAlert() {
       vehicleId: v.id,
       severity: rule.severity,
       title: `${rule.name} – ${v.registration}`,
-      message: `${message}${live ? ` Lokacija: ${live.lat.toFixed(5)}, ${live.lng.toFixed(5)}.` : ''}`,
+      message: `${message} Lokacija: ${live.lat.toFixed(5)}, ${live.lng.toFixed(5)}.`,
       channel,
       recipients: rule.recipients.filter((r) => (channel === 'sms' ? r.startsWith('+') : r.includes('@'))),
       status: 'delivered' as const,
@@ -77,11 +88,13 @@ function simulateAlert() {
   if (scope.can('alerts.view') && scope.vehicleIds.has(v.id)) toast.warning(`Alarm: ${rule.name}`, `${v.registration} – ${message} (${rule.channels.map((c) => c.toUpperCase()).join(' + ')})`);
 }
 
-export function nextRunOf(t: ReportTemplate, from: Date) {
+/** Next delivery after `from`; null when a custom cron expression is invalid or never matches. */
+export function nextRunOf(t: ReportTemplate, from: Date): Date | null {
+  if (t.schedule === 'custom') return nextCronRun(t.customCron || DEFAULT_CRON, from);
   const [h, m] = t.scheduleTime.split(':').map(Number);
   const at = (d: Date) => setMinutes(setHours(d, h || 0), m || 0);
   let d = at(from);
-  if (t.schedule === 'daily' || t.schedule === 'custom') {
+  if (t.schedule === 'daily') {
     if (d <= from) d = addDays(d, 1);
   } else if (t.schedule === 'weekly') {
     const diff = (t.weekday - d.getDay() + 7) % 7;
@@ -103,7 +116,7 @@ export function useReportScheduler() {
       for (const t of db.reportTemplates) {
         if (!t.enabled) continue;
         const next = nextRunOf(t, new Date(t.lastRun ?? t.createdAt));
-        if (next <= now) {
+        if (next && next <= now) {
           addNotifications([
             {
               customerId: t.customerId,
@@ -128,5 +141,26 @@ export function useReportScheduler() {
     check();
     const i = setInterval(check, 60_000);
     return () => clearInterval(i);
+  }, []);
+}
+
+/**
+ * Demo data is dated relative to the day the page was loaded. When the calendar day changes while the app is open,
+ * the page reloads (stored data is kept) so "today" is today again. It waits while a dialog is open, so nothing typed is lost.
+ */
+export function useDayRollover() {
+  useEffect(() => {
+    const loadedOn = new Date().toDateString();
+    const check = () => {
+      if (new Date().toDateString() === loadedOn) return;
+      if (document.querySelector('[role="dialog"], [role="alertdialog"]')) return;
+      window.location.reload();
+    };
+    const i = setInterval(check, 60_000);
+    document.addEventListener('visibilitychange', check);
+    return () => {
+      clearInterval(i);
+      document.removeEventListener('visibilitychange', check);
+    };
   }, []);
 }

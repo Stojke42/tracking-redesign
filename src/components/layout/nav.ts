@@ -2,7 +2,6 @@ import {
   BellRing,
   Building2,
   CalendarClock,
-  Car,
   Cpu,
   FileBarChart,
   FolderTree,
@@ -41,7 +40,6 @@ export const NAV: NavSection[] = [
     id: 'operational',
     label: 'Operativa',
     items: [
-      { id: 'vehicles', label: 'Sva vozila', icon: Car, to: '/map', perm: 'tracking.view', toggleVehicles: true },
       { id: 'map', label: 'Mapa praćenja', icon: Map, to: '/map', perm: 'tracking.view' },
       { id: 'dashboard', label: 'Analitika', icon: LayoutDashboard, to: '/dashboard', perm: 'dashboard.view' },
       { id: 'reports', label: 'Izveštaji', icon: FileBarChart, to: '/reports', perm: 'reports.view' },

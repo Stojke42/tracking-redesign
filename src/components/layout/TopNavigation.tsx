@@ -26,7 +26,7 @@ import { Logo } from './Logo';
 
 export function TopNavigation({ onMenu }: { onMenu: () => void }) {
   return (
-    <header className="relative z-[970] flex h-14 shrink-0 items-center gap-2 border-b border-slate-200/80 bg-white/95 px-3 backdrop-blur dark:border-slate-800 dark:bg-slate-900/95 sm:gap-3 sm:px-4">
+    <header className="relative z-970 flex h-14 shrink-0 items-center gap-2 border-b border-slate-200/80 bg-white/95 px-3 backdrop-blur-sm dark:border-slate-800 dark:bg-slate-900/95 sm:gap-3 sm:px-4">
       <Button variant="ghost" size="icon-sm" icon={Menu} className="lg:hidden" onClick={onMenu} aria-label="Meni" />
       <div className="w-auto lg:w-[188px]">
         <Logo />
@@ -49,7 +49,7 @@ function LiveBadge() {
     <div
       title={live ? 'Prijem GPS podataka u realnom vremenu je aktivan' : 'Prijem podataka u realnom vremenu je pauziran'}
       className={cn(
-        'hidden items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-semibold ring-1 ring-inset md:flex',
+        'hidden items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-semibold ring-1 ring-inset md:flex',
         live ? 'bg-emerald-50 text-emerald-700 ring-emerald-200 dark:bg-emerald-500/10 dark:text-emerald-300 dark:ring-emerald-500/30' : 'bg-slate-100 text-slate-500 ring-slate-200 dark:bg-slate-800 dark:ring-slate-700',
       )}
     >
@@ -97,20 +97,20 @@ function CustomerSwitcher() {
         <button
           onClick={user.role === 'superadmin' ? toggle : undefined}
           className={cn(
-            'hidden h-9 max-w-[220px] items-center gap-2 rounded-xl border border-slate-200 bg-slate-50/80 px-2.5 text-left text-[13px] dark:border-slate-700 dark:bg-slate-800/60 md:flex',
-            user.role === 'superadmin' ? 'hover:bg-slate-100 dark:hover:bg-slate-800' : 'cursor-default',
+            'hidden h-9 max-w-[220px] items-center gap-2 rounded-xl border border-slate-200 bg-slate-50/80 px-2.5 text-left text-sm dark:border-slate-700 dark:bg-slate-800/60 md:flex',
+            user.role === 'superadmin' ? 'hover:bg-primary_hover' : 'cursor-default',
           )}
           title="Aktivni klijent"
         >
           <Building2 size={15} className="shrink-0 text-slate-400" />
-          <span className="truncate font-medium text-slate-700 dark:text-slate-200">{label}</span>
+          <span className="truncate font-medium text-secondary">{label}</span>
           {user.role === 'superadmin' && <ChevronDown size={14} className="shrink-0 text-slate-400" />}
         </button>
       )}
     >
       {(close) => (
         <div className="w-64">
-          <div className="px-2.5 pb-1 pt-1.5 text-[10px] font-semibold uppercase tracking-wider text-slate-400">Aktivni klijent</div>
+          <div className="px-2.5 pb-1 pt-1.5 text-xs font-semibold uppercase tracking-wider text-slate-400">Aktivni klijent</div>
           <MenuItem icon={Building2} active={active === 'all'} onClick={() => (select('all'), close())} hint={`${customers.length}`}>
             Svi klijenti
           </MenuItem>
@@ -166,18 +166,18 @@ function GlobalSearch() {
           if (e.key === 'Escape') setOpen(false);
         }}
         placeholder="Pretraga vozila, registracija, zaposlenih…"
-        className="h-9 w-full rounded-xl border border-transparent bg-slate-100 pl-9 pr-3 text-[13px] text-slate-800 placeholder:text-slate-400 focus:border-brand-300 focus:bg-white focus:outline-none focus:ring-2 focus:ring-brand-500/15 dark:bg-slate-800 dark:text-slate-100 dark:focus:bg-slate-900"
+        className="h-9 w-full rounded-xl border border-transparent bg-slate-100 pl-9 pr-3 text-sm text-slate-800 placeholder:text-slate-400 focus:border-brand-300 focus:bg-white focus:outline-hidden focus:ring-2 focus:ring-brand-500/15 dark:bg-slate-800 dark:text-slate-100 dark:focus:bg-slate-900"
       />
       {open && q.trim() && (
-        <div className="absolute left-0 right-0 top-full mt-1.5 animate-pop rounded-xl border border-slate-200 bg-white p-1.5 shadow-panel dark:border-slate-700 dark:bg-slate-900">
+        <div className="absolute left-0 right-0 top-full mt-1.5 animate-pop rounded-xl border border-slate-200 bg-white p-1.5 shadow-lg dark:border-slate-700 dark:bg-slate-900">
           {total === 0 && <div className="px-3 py-3 text-xs text-slate-400">Nema rezultata za „{q}”</div>}
-          {results.vehicles.length > 0 && <div className="px-2.5 pb-1 pt-1 text-[10px] font-semibold uppercase tracking-wider text-slate-400">Vozila</div>}
+          {results.vehicles.length > 0 && <div className="px-2.5 pb-1 pt-1 text-xs font-semibold uppercase tracking-wider text-slate-400">Vozila</div>}
           {results.vehicles.map((v) => {
             const st = positions[v.id]?.state ?? 'nogps';
             return (
-              <button key={v.id} onMouseDown={() => goVehicle(v.id)} className="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-1.5 text-left hover:bg-slate-50 dark:hover:bg-slate-800">
+              <button key={v.id} onMouseDown={() => goVehicle(v.id)} className="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-1.5 text-left hover:bg-primary_hover">
                 <Car size={15} className="text-slate-400" />
-                <span className="text-[13px] font-semibold text-slate-800 dark:text-slate-100">{v.registration}</span>
+                <span className="text-sm font-semibold text-primary">{v.registration}</span>
                 <span className="truncate text-xs text-slate-500">{v.name}</span>
                 <span className="ml-auto h-2 w-2 rounded-full" style={{ background: VEHICLE_STATE_META[st].color }} />
               </button>
@@ -185,7 +185,7 @@ function GlobalSearch() {
           })}
           {results.employees.length > 0 && scope.can('employees.view') && (
             <>
-              <div className="px-2.5 pb-1 pt-2 text-[10px] font-semibold uppercase tracking-wider text-slate-400">Zaposleni</div>
+              <div className="px-2.5 pb-1 pt-2 text-xs font-semibold uppercase tracking-wider text-slate-400">Zaposleni</div>
               {results.employees.map((e) => (
                 <button
                   key={e.id}
@@ -193,10 +193,10 @@ function GlobalSearch() {
                     nav(`/employees/${e.id}`);
                     setQ('');
                   }}
-                  className="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-1.5 text-left hover:bg-slate-50 dark:hover:bg-slate-800"
+                  className="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-1.5 text-left hover:bg-primary_hover"
                 >
                   <Users size={15} className="text-slate-400" />
-                  <span className="text-[13px] font-medium text-slate-800 dark:text-slate-100">
+                  <span className="text-sm font-medium text-primary">
                     {e.firstName} {e.lastName}
                   </span>
                   <span className="truncate text-xs text-slate-500">{e.position}</span>
@@ -230,7 +230,7 @@ function NotificationCenter() {
       trigger={({ toggle }) => (
         <button onClick={toggle} className="relative flex h-8 w-8 items-center justify-center rounded-lg text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800" aria-label="Obaveštenja">
           <Bell size={17} />
-          {unread > 0 && <span className="absolute -right-0.5 -top-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-red-500 px-1 text-[9px] font-bold text-white ring-2 ring-white dark:ring-slate-900">{unread > 9 ? '9+' : unread}</span>}
+          {unread > 0 && <span className="absolute -right-0.5 -top-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-red-500 px-1 text-xs font-bold text-white ring-2 ring-white dark:ring-slate-900">{unread > 9 ? '9+' : unread}</span>}
         </button>
       )}
       className="w-[calc(100vw-1.5rem)] max-w-[380px] p-0"
@@ -239,8 +239,8 @@ function NotificationCenter() {
         <div>
           <div className="flex items-center justify-between border-b border-slate-100 px-4 py-3 dark:border-slate-800">
             <div>
-              <div className="text-sm font-semibold text-slate-900 dark:text-white">Obaveštenja</div>
-              <div className="text-[11px] text-slate-400">{unread} nepročitanih</div>
+              <div className="text-sm font-semibold text-primary">Obaveštenja</div>
+              <div className="text-xs text-slate-400">{unread} nepročitanih</div>
             </div>
             <Button size="xs" variant="ghost" icon={Check} onClick={() => markRead(list.map((n) => n.id))}>
               Označi sve
@@ -258,13 +258,13 @@ function NotificationCenter() {
                     close();
                   }
                 }}
-                className={cn('flex w-full gap-3 rounded-lg px-2.5 py-2.5 text-left hover:bg-slate-50 dark:hover:bg-slate-800', !n.read && 'bg-brand-50/50 dark:bg-brand-500/5')}
+                className={cn('flex w-full gap-3 rounded-lg px-2.5 py-2.5 text-left hover:bg-primary_hover', !n.read && 'bg-brand-50/50 dark:bg-brand-500/5')}
               >
                 <span className={cn('mt-1.5 h-2 w-2 shrink-0 rounded-full', sevColor[n.severity])} />
                 <div className="min-w-0 flex-1">
-                  <div className={cn('truncate text-[13px] text-slate-800 dark:text-slate-100', !n.read && 'font-semibold')}>{n.title}</div>
-                  <div className="line-clamp-2 text-xs text-slate-500 dark:text-slate-400">{n.message}</div>
-                  <div className="mt-1 flex items-center gap-1.5 text-[10px] text-slate-400">
+                  <div className={cn('truncate text-sm text-primary', !n.read && 'font-semibold')}>{n.title}</div>
+                  <div className="line-clamp-2 text-xs text-tertiary">{n.message}</div>
+                  <div className="mt-1 flex items-center gap-1.5 text-xs text-slate-400">
                     {fmtRelative(n.timestamp)} · {n.channel.toUpperCase()}
                     {n.status === 'failed' && <Badge tone="red">neuspešno</Badge>}
                   </div>
@@ -300,7 +300,7 @@ function UserMenu() {
           <div className="flex items-center gap-3 border-b border-slate-100 px-2.5 pb-3 pt-2 dark:border-slate-800">
             <Avatar name={user.name} color={user.avatarColor} size={38} />
             <div className="min-w-0">
-              <div className="truncate text-sm font-semibold text-slate-900 dark:text-white">{user.name}</div>
+              <div className="truncate text-sm font-semibold text-primary">{user.name}</div>
               <div className="truncate text-xs text-slate-500">{user.title}</div>
             </div>
           </div>

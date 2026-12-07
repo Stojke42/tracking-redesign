@@ -165,12 +165,12 @@ export function DeviceDetail({ device }: { device: GpsDevice }) {
   return (
     <div>
       <div className="flex flex-wrap items-center gap-3 border-b border-slate-100 p-5 dark:border-slate-800">
-        <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-gradient-to-br from-navy-700 to-navy-900 text-white">
+        <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-linear-to-br from-navy-700 to-navy-900 text-white">
           <Cpu size={22} />
         </div>
         <div className="min-w-0 flex-1">
           <div className="flex items-center gap-2">
-            <span className="text-base font-semibold text-slate-900 dark:text-white">{device.model}</span>
+            <span className="text-base font-semibold text-primary">{device.model}</span>
             <DeviceStatusBadge status={device.status} />
           </div>
           <div className="font-mono text-xs text-slate-500">IMEI {device.imei}</div>
@@ -233,7 +233,7 @@ export function DeviceDetail({ device }: { device: GpsDevice }) {
               ]}
             />
             <div>
-              <div className="mb-2 text-[11px] font-semibold uppercase tracking-wider text-slate-400">Podržani parametri</div>
+              <div className="mb-2 text-xs font-semibold uppercase tracking-wider text-slate-400">Podržani parametri</div>
               <div className="flex flex-wrap gap-1.5">
                 {['coords', 'speed', 'ignition', 'extVoltage', 'battery', 'gsm', 'satellites', 'odometer', 'rpm', 'fuel', 'din', 'dout'].map((k) => (
                   <Badge key={k} tone={device.supports.includes(k) ? 'green' : 'slate'}>
@@ -247,11 +247,11 @@ export function DeviceDetail({ device }: { device: GpsDevice }) {
         {tab === 'log' && (
           <div className="space-y-5">
             <div>
-              <div className="mb-2 text-[11px] font-semibold uppercase tracking-wider text-slate-400">Poslednji primljeni paketi</div>
+              <div className="mb-2 text-xs font-semibold uppercase tracking-wider text-slate-400">Poslednji primljeni paketi</div>
               {packets.length === 0 ? (
                 <div className="text-xs text-slate-400">Nema primljenih paketa.</div>
               ) : (
-                <div className="overflow-hidden rounded-xl border border-slate-200/80 font-mono text-[11px] dark:border-slate-800">
+                <div className="overflow-hidden rounded-xl border border-slate-200/80 font-mono text-xs dark:border-slate-800">
                   {packets.map((p, i) => (
                     <div key={i} className="flex gap-4 border-b border-slate-100 px-3 py-1.5 last:border-0 dark:border-slate-800">
                       <span className="text-slate-400">{fmtDateTimeSec(p.t)}</span>
@@ -265,15 +265,15 @@ export function DeviceDetail({ device }: { device: GpsDevice }) {
               )}
             </div>
             <div>
-              <div className="mb-2 text-[11px] font-semibold uppercase tracking-wider text-slate-400">Istorija dodela i aktivnosti</div>
+              <div className="mb-2 text-xs font-semibold uppercase tracking-wider text-slate-400">Istorija dodela i aktivnosti</div>
               <ul className="space-y-2">
                 {log.length === 0 && <li className="text-xs text-slate-400">Nema zabeleženih aktivnosti.</li>}
                 {log.map((a) => (
-                  <li key={a.id} className="flex gap-3 text-[13px]">
+                  <li key={a.id} className="flex gap-3 text-sm">
                     <span className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-brand-500" />
                     <div>
-                      <div className="text-slate-800 dark:text-slate-100">{a.action}</div>
-                      <div className="text-[11px] text-slate-400">
+                      <div className="text-primary">{a.action}</div>
+                      <div className="text-xs text-slate-400">
                         {fmtDateTime(a.timestamp)} · {a.userName}
                       </div>
                     </div>
@@ -293,8 +293,8 @@ export function DeviceDetail({ device }: { device: GpsDevice }) {
 function Mini({ label, value }: { label: string; value: React.ReactNode }) {
   return (
     <div className="min-w-0">
-      <div className="text-[10px] font-medium uppercase tracking-wide text-slate-400">{label}</div>
-      <div className="truncate text-[13px] font-semibold text-slate-800 dark:text-slate-100">{value}</div>
+      <div className="text-xs font-medium uppercase tracking-wide text-slate-400">{label}</div>
+      <div className="truncate text-sm font-semibold text-primary">{value}</div>
     </div>
   );
 }

@@ -59,14 +59,14 @@ export function ProfilePage() {
   return (
     <PageContainer>
       <Card className="mb-5 overflow-hidden" padded={false}>
-        <div className="h-20 bg-gradient-to-r from-navy-900 via-navy-800 to-brand-700" />
+        <div className="h-20 bg-linear-to-r from-navy-900 via-navy-800 to-brand-700" />
         <div className="flex flex-col gap-4 px-5 pb-5 sm:flex-row sm:items-end">
           <div className="-mt-10 rounded-full ring-4 ring-white dark:ring-slate-900">
             <Avatar name={user.name} color={user.avatarColor} size={80} />
           </div>
           <div className="min-w-0 flex-1">
             <div className="flex flex-wrap items-center gap-2">
-              <h1 className="text-xl font-semibold text-slate-900 dark:text-white">{user.name}</h1>
+              <h1 className="text-xl font-semibold text-primary">{user.name}</h1>
               <Badge tone="blue">{ROLE_LABELS[user.role]}</Badge>
               {hasCard && <Badge tone="green" icon={Nfc}>RFID kartica</Badge>}
             </div>
@@ -123,11 +123,11 @@ function Overview({ onTrips }: { onTrips: () => void }) {
         <CardHeader title="Identifikaciona kartica" icon={Nfc} />
         {card ? (
           <>
-            <div className="relative overflow-hidden rounded-2xl bg-gradient-to-br from-navy-900 to-brand-700 p-4 text-white shadow-panel">
+            <div className="relative overflow-hidden rounded-xl bg-linear-to-br from-navy-900 to-brand-700 p-4 text-white shadow-lg">
               <Nfc size={64} className="absolute -right-3 -top-3 opacity-10" />
-              <div className="text-[10px] uppercase tracking-[0.18em] text-white/60">RFID · {String(card.attributes.format ?? '')}</div>
+              <div className="text-xs uppercase tracking-[0.18em] text-white/60">RFID · {String(card.attributes.format ?? '')}</div>
               <div className="mt-5 font-mono text-lg font-semibold tracking-widest">{card.identifier}</div>
-              <div className="mt-3 flex items-end justify-between text-[11px] text-white/70">
+              <div className="mt-3 flex items-end justify-between text-xs text-white/70">
                 <span>{user.name}</span>
                 <span>Izdata {fmtDate(card.attributes.issuedAt as string)}</span>
               </div>
@@ -163,7 +163,7 @@ function Overview({ onTrips }: { onTrips: () => void }) {
               ? [
                   { label: 'Kompanija', value: lk.customers.get(emp.customerId)?.name ?? '—' },
                   { label: 'Pozicija', value: emp.position },
-                  { label: 'Grupe', value: <div className="flex flex-wrap gap-1">{emp.groupIds.map((g) => lk.groups.get(g)).filter(Boolean).map((g) => <Badge key={g!.id}><span className="mr-1 inline-block h-2 w-2 rounded-sm" style={{ background: g!.color }} />{g!.name}</Badge>)}</div> },
+                  { label: 'Grupe', value: <div className="flex flex-wrap gap-1">{emp.groupIds.map((g) => lk.groups.get(g)).filter(Boolean).map((g) => <Badge key={g!.id}><span className="mr-1 inline-block h-2 w-2 rounded-xs" style={{ background: g!.color }} />{g!.name}</Badge>)}</div> },
                   { label: 'Zaposlen od', value: fmtDate(emp.hiredAt) },
                   { label: 'Vozačke kategorije', value: emp.licenseCategories.join(', ') || '—' },
                 ]
@@ -174,7 +174,7 @@ function Overview({ onTrips }: { onTrips: () => void }) {
                 ]
           }
         />
-        <p className="mt-3 text-[11px] text-slate-400">Podatke o zaposlenju menja administrator vaše kompanije.</p>
+        <p className="mt-3 text-xs text-slate-400">Podatke o zaposlenju menja administrator vaše kompanije.</p>
       </Card>
 
       {emp && (
@@ -187,10 +187,10 @@ function Overview({ onTrips }: { onTrips: () => void }) {
                 <li key={v.id}>
                   <button
                     onClick={() => scope.can('garage.view') && scope.vehicleIds.has(v.id) && nav(`/garage/vehicles/${v.id}`)}
-                    className="flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left hover:bg-slate-50 dark:hover:bg-slate-800"
+                    className="flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left hover:bg-primary_hover"
                   >
                     <Car size={15} className="text-slate-400" />
-                    <b className="text-[13px]">{v.registration}</b>
+                    <b className="text-sm">{v.registration}</b>
                     <span className="truncate text-xs text-slate-500">{v.name}</span>
                     <span className="ml-auto flex gap-1">
                       {v.defaultDriverId === emp.id && <Badge>podrazumevano</Badge>}
@@ -212,18 +212,18 @@ function Overview({ onTrips }: { onTrips: () => void }) {
             <Badge key={p} tone={emp?.extraPermissions.includes(p) ? 'violet' : 'blue'}>{PERMISSION_LABELS[p]}</Badge>
           ))}
         </div>
-        {!!emp?.extraPermissions.length && <p className="mt-2 text-[11px] text-violet-600">Ljubičasto: prava dodeljena pojedinačno</p>}
+        {!!emp?.extraPermissions.length && <p className="mt-2 text-xs text-violet-600">Ljubičasto: prava dodeljena pojedinačno</p>}
       </Card>
 
       <Card>
         <CardHeader title="Poslednje aktivnosti" icon={Activity} />
         <ul className="space-y-2.5">
           {activity.map((a) => (
-            <li key={a.id} className="flex gap-2.5 text-[13px]">
+            <li key={a.id} className="flex gap-2.5 text-sm">
               <span className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-brand-500" />
               <div className="min-w-0">
                 <div className="truncate">{a.action}</div>
-                <div className="text-[11px] text-slate-400">{fmtDateTime(a.timestamp)}</div>
+                <div className="text-xs text-slate-400">{fmtDateTime(a.timestamp)}</div>
               </div>
             </li>
           ))}
@@ -377,15 +377,15 @@ function MyTrips() {
                 <li key={r.id}>
                   <button
                     onClick={() => setSelId(r.id)}
-                    className={cn('w-full px-4 py-3 text-left transition hover:bg-slate-50 dark:hover:bg-slate-800/50', sel?.id === r.id && 'bg-brand-50/70 dark:bg-brand-500/10')}
+                    className={cn('w-full px-4 py-3 text-left transition hover:bg-primary_hover/50', sel?.id === r.id && 'bg-brand-50/70 dark:bg-brand-500/10')}
                   >
-                    <div className="flex items-center gap-2 text-[13px]">
+                    <div className="flex items-center gap-2 text-sm">
                       <b>{fmtDate(r.start)}</b>
                       <span className="text-slate-500">{fmtTime(r.start)} – {fmtTime(r.end)}</span>
                       <Badge tone={ROUTE_TYPE_TONE[r.type]} className="ml-auto">{ROUTE_TYPE_LABELS[r.type]}</Badge>
                     </div>
-                    <div className="mt-1 truncate text-xs text-slate-600 dark:text-slate-300">{r.startAddress} → {r.endAddress}</div>
-                    <div className="mt-1 flex items-center gap-3 text-[11px] text-slate-400">
+                    <div className="mt-1 truncate text-xs text-tertiary">{r.startAddress} → {r.endAddress}</div>
+                    <div className="mt-1 flex items-center gap-3 text-xs text-slate-400">
                       <span className="inline-flex items-center gap-1"><Car size={12} /> {lk.reg(r.vehicleId)}</span>
                       <span>{fmtKm(r.distanceKm)}</span>
                       <span>{fmtDuration(r.durationMin)}</span>
@@ -409,7 +409,7 @@ function MyTrips() {
                   <h3 className="font-semibold">{fmtDateTime(sel.start)} – {fmtTime(sel.end)}</h3>
                   <Badge tone={ROUTE_TYPE_TONE[sel.type]}>{ROUTE_TYPE_LABELS[sel.type]} vožnja</Badge>
                 </div>
-                <div className="mb-4 space-y-1.5 text-[13px]">
+                <div className="mb-4 space-y-1.5 text-sm">
                   <div className="flex gap-2"><span className="mt-1 h-2 w-2 shrink-0 rounded-full bg-emerald-500" />{sel.startAddress}</div>
                   <div className="flex gap-2"><span className="mt-1 h-2 w-2 shrink-0 rounded-full bg-red-500" />{sel.endAddress}</div>
                 </div>
@@ -474,7 +474,7 @@ function Security() {
       <Card className="xl:col-span-2">
         <CardHeader title="Promena lozinke" icon={KeyRound} />
         <form onSubmit={submit} noValidate className="max-w-lg space-y-4">
-          {error && <div role="alert" className="rounded-xl border border-red-200 bg-red-50 p-3 text-[13px] text-red-700 dark:border-red-500/30 dark:bg-red-500/10 dark:text-red-300">{error}</div>}
+          {error && <div role="alert" className="rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-700 dark:border-red-500/30 dark:bg-red-500/10 dark:text-red-300">{error}</div>}
           <Field label="Trenutna lozinka" error={touched && !cur ? 'Unesite trenutnu lozinku' : null}>
             <Input type={pwType} icon={Lock} autoComplete="current-password" value={cur} onChange={(e) => setCur(e.target.value)} />
           </Field>
@@ -491,7 +491,7 @@ function Security() {
             <Input type={pwType} icon={KeyRound} autoComplete="new-password" value={confirm} invalid={!!mismatch} onChange={(e) => setConfirm(e.target.value)} />
           </Field>
           <div className="flex items-center justify-between">
-            <button type="button" onClick={() => setShow(!show)} className="inline-flex items-center gap-1.5 text-[13px] text-slate-500 hover:text-slate-800 dark:hover:text-slate-200">
+            <button type="button" onClick={() => setShow(!show)} className="inline-flex items-center gap-1.5 text-sm text-slate-500 hover:text-slate-800 dark:hover:text-slate-200">
               {show ? <EyeOff size={14} /> : <Eye size={14} />} {show ? 'Sakrij lozinke' : 'Prikaži lozinke'}
             </button>
             <Button type="submit" variant="primary" icon={Check}>Promeni lozinku</Button>

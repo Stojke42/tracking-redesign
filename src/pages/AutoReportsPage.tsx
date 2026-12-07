@@ -11,6 +11,7 @@ import { EVENT_META, MAINTENANCE_CATEGORY_LABELS, PRIORITY_LABELS, ROUTE_TYPE_LA
 import { fmtDate, fmtDateTime, fmtDuration, fmtNum, fmtSigned, uid } from '@/lib/format';
 import { exportRows, type ExportColumn } from '@/lib/export';
 import { nextRunOf } from '@/hooks/useBackground';
+import { cronError, DEFAULT_CRON } from '@/lib/cron';
 import type { ReportDataset, ReportTemplate } from '@/types';
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -150,15 +151,15 @@ export function AutoReportsPage() {
               <div className="flex items-start gap-3">
                 <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-brand-50 text-brand-600 dark:bg-brand-500/10"><FI size={19} /></div>
                 <div className="min-w-0 flex-1">
-                  <div className="font-semibold text-slate-900 dark:text-white">{t.name}</div>
+                  <div className="font-semibold text-primary">{t.name}</div>
                   <div className="text-xs text-slate-500">{DATASETS[t.dataset].label} · {PERIOD_LABELS[t.period]} · {t.columns.length} kolona</div>
                 </div>
                 <Switch checked={t.enabled} onChange={(v) => upsert('reportTemplates', { ...t, enabled: v }, 'autoreports.manage', `Izveštaj „${t.name}” ${v ? 'aktiviran' : 'pauziran'}`) && toast.success(v ? 'Izveštaj aktiviran' : 'Izveštaj pauziran')} />
               </div>
               <div className="mt-4 grid grid-cols-3 gap-3 rounded-xl bg-slate-50 p-3 text-xs dark:bg-slate-800/50">
-                <div><div className="text-slate-400">Raspored</div><div className="font-medium">{SCHEDULE_LABELS[t.schedule]} u {t.scheduleTime}{t.schedule === 'weekly' && ` · ${WEEKDAYS[t.weekday]}`}{t.schedule === 'monthly' && ` · ${t.monthDay}. u mesecu`}</div></div>
+                <div><div className="text-slate-400">Raspored</div><div className="font-medium">{t.schedule === 'custom' ? <>Cron: <span className="font-mono">{t.customCron || DEFAULT_CRON}</span></> : `${SCHEDULE_LABELS[t.schedule]} u ${t.scheduleTime}`}{t.schedule === 'weekly' && ` · ${WEEKDAYS[t.weekday]}`}{t.schedule === 'monthly' && ` · ${t.monthDay}. u mesecu`}</div></div>
                 <div><div className="text-slate-400">Poslednje slanje</div><div className="font-medium">{fmtDateTime(t.lastRun)}</div></div>
-                <div><div className="text-slate-400">Sledeće slanje</div><div className="font-medium">{t.enabled ? fmtDateTime(next) : 'pauzirano'}</div></div>
+                <div><div className="text-slate-400">Sledeće slanje</div><div className="font-medium">{!t.enabled ? 'pauzirano' : next ? fmtDateTime(next) : 'neispravan raspored'}</div></div>
               </div>
               <div className="mt-3 flex flex-wrap items-center gap-1">
                 <Badge tone="blue">{t.format.toUpperCase()}</Badge>
@@ -203,14 +204,14 @@ function ReportBuilder({ open, template, onClose, build }: { open: boolean; temp
     [c[i], c[j]] = [c[j], c[i]];
     set('columns', c);
   };
-  const errors = { name: !f.name.trim() ? 'Unesite naziv' : null, columns: !f.columns.length ? 'Izaberite kolone' : null, recipients: !f.recipients.length ? 'Unesite primaoce' : null };
+  const errors = { name: !f.name.trim() ? 'Unesite naziv' : null, columns: !f.columns.length ? 'Izaberite kolone' : null, recipients: !f.recipients.length ? 'Unesite primaoce' : null, cron: f.schedule === 'custom' ? cronError(f.customCron) : null };
   const pv = useMemo(() => (preview ? build(f) : null), [preview, f, build]);
   const save = () => {
     setTouched(true);
     if (Object.values(errors).some(Boolean)) return;
     const t = { ...f, id: f.id || uid('rt') };
     if (upsert('reportTemplates', t, 'autoreports.manage', `${template ? 'Izmenjen' : 'Kreiran'} automatski izveštaj „${t.name}”`)) {
-      toast.success(template ? 'Izveštaj ažuriran' : 'Izveštaj zakazan', `${SCHEDULE_LABELS[t.schedule]} u ${t.scheduleTime} · ${t.format.toUpperCase()}`);
+      toast.success(template ? 'Izveštaj ažuriran' : 'Izveštaj zakazan', `${t.schedule === 'custom' ? `Cron ${t.customCron}` : `${SCHEDULE_LABELS[t.schedule]} u ${t.scheduleTime}`} · ${t.format.toUpperCase()}`);
       onClose();
     }
   };
@@ -222,12 +223,12 @@ function ReportBuilder({ open, template, onClose, build }: { open: boolean; temp
         <div className="space-y-4">
           <Field label="Naziv izveštaja" required error={touched ? errors.name : null}><Input value={f.name} onChange={(e) => set('name', e.target.value)} placeholder="npr. Nedeljni pregled potrošnje" /></Field>
           <div>
-            <div className="mb-1.5 text-xs font-medium text-slate-600 dark:text-slate-300">Izvor podataka</div>
+            <div className="mb-1.5 text-xs font-medium text-tertiary">Izvor podataka</div>
             <div className="space-y-1.5">
               {(Object.keys(DATASETS) as ReportDataset[]).map((d) => (
-                <button key={d} onClick={() => setF({ ...f, dataset: d, columns: DATASETS[d].columns.slice(0, 6).map((c) => c.key), sortBy: d === 'routes' ? 'start' : d === 'maintenance' ? 'dueDate' : 'timestamp', groupBy: 'none' })} className={cn('w-full rounded-xl px-3 py-2 text-left transition', f.dataset === d ? 'bg-brand-50 ring-1 ring-brand-300 dark:bg-brand-500/10' : 'bg-slate-50 hover:bg-slate-100 dark:bg-slate-800/50')}>
-                  <div className="text-[13px] font-medium">{DATASETS[d].label}</div>
-                  <div className="text-[11px] text-slate-400">{DATASETS[d].description}</div>
+                <button key={d} onClick={() => setF({ ...f, dataset: d, columns: DATASETS[d].columns.slice(0, 6).map((c) => c.key), sortBy: d === 'routes' ? 'start' : d === 'maintenance' ? 'dueDate' : 'timestamp', groupBy: 'none' })} className={cn('w-full rounded-xl px-3 py-2 text-left transition', f.dataset === d ? 'bg-brand-50 ring-1 ring-brand-300 dark:bg-brand-500/10' : 'bg-slate-50 hover:bg-tertiary/50')}>
+                  <div className="text-sm font-medium">{DATASETS[d].label}</div>
+                  <div className="text-xs text-slate-400">{DATASETS[d].description}</div>
                 </button>
               ))}
             </div>
@@ -237,15 +238,15 @@ function ReportBuilder({ open, template, onClose, build }: { open: boolean; temp
           <Field label="Vozila"><MultiSelect options={scope.vehicles.map((v) => ({ value: v.id, label: v.registration }))} value={f.vehicleIds} onChange={(v) => set('vehicleIds', v)} /></Field>
         </div>
         <div>
-          <div className="mb-1.5 flex items-center justify-between text-xs font-medium text-slate-600 dark:text-slate-300"><span>Kolone i redosled</span><span className="text-slate-400">{f.columns.length} izabrano</span></div>
+          <div className="mb-1.5 flex items-center justify-between text-xs font-medium text-tertiary"><span>Kolone i redosled</span><span className="text-slate-400">{f.columns.length} izabrano</span></div>
           {touched && errors.columns && <div className="mb-1 text-xs text-red-600">{errors.columns}</div>}
           <ul className="space-y-1">
             {[...ds.columns].sort((a, b) => { const ia = f.columns.indexOf(a.key), ib = f.columns.indexOf(b.key); return (ia < 0 ? 99 : ia) - (ib < 0 ? 99 : ib); }).map((c) => {
               const on = f.columns.includes(c.key);
               return (
-                <li key={c.key} className={cn('flex items-center gap-2 rounded-lg border px-2.5 py-1.5', on ? 'border-brand-200 bg-white dark:border-brand-500/30 dark:bg-slate-900' : 'border-transparent bg-slate-50 dark:bg-slate-800/40')}>
+                <li key={c.key} className={cn('flex items-center gap-2 rounded-lg border px-2.5 py-1.5', on ? 'border-brand-200 bg-white dark:border-brand-500/30 dark:bg-slate-900' : 'border-transparent bg-secondary/40')}>
                   <Checkbox checked={on} onChange={(v) => set('columns', v ? [...f.columns, c.key] : f.columns.filter((x) => x !== c.key))} />
-                  <span className={cn('flex-1 text-[13px]', !on && 'text-slate-400')}>{c.label}</span>
+                  <span className={cn('flex-1 text-sm', !on && 'text-slate-400')}>{c.label}</span>
                   {on && (
                     <>
                       <button onClick={() => move(c.key, -1)} className="text-slate-400 hover:text-slate-700"><ArrowUp size={13} /></button>
@@ -261,18 +262,18 @@ function ReportBuilder({ open, template, onClose, build }: { open: boolean; temp
             <Field label="Sortiranje">
               <div className="flex gap-1">
                 <Select value={f.sortBy} onChange={(e) => set('sortBy', e.target.value)}>{sortOptions.map((s) => <option key={s} value={s}>{ds.columns.find((c) => c.key === s)?.label ?? s}</option>)}</Select>
-                <Button size="icon" variant="outline" icon={f.sortDir === 'asc' ? ArrowUp : ArrowDown} onClick={() => set('sortDir', f.sortDir === 'asc' ? 'desc' : 'asc')} />
+                <Button size="icon" variant="outline" icon={f.sortDir === 'asc' ? ArrowUp : ArrowDown} onClick={() => set('sortDir', f.sortDir === 'asc' ? 'desc' : 'asc')} aria-label={f.sortDir === 'asc' ? 'Rastući redosled' : 'Opadajući redosled'} title={f.sortDir === 'asc' ? 'Rastući redosled' : 'Opadajući redosled'} />
               </div>
             </Field>
           </div>
         </div>
         <div className="space-y-4">
-          <Field label="Raspored slanja"><Segmented value={f.schedule} onChange={(v) => set('schedule', v)} options={(Object.keys(SCHEDULE_LABELS) as ReportTemplate['schedule'][]).map((s) => ({ id: s, label: SCHEDULE_LABELS[s] }))} /></Field>
+          <Field label="Raspored slanja"><Segmented value={f.schedule} onChange={(v) => setF((s) => ({ ...s, schedule: v, customCron: v === 'custom' ? s.customCron || DEFAULT_CRON : s.customCron }))} options={(Object.keys(SCHEDULE_LABELS) as ReportTemplate['schedule'][]).map((s) => ({ id: s, label: SCHEDULE_LABELS[s] }))} /></Field>
           <div className="grid grid-cols-2 gap-3">
-            <Field label="Vreme"><Input type="time" value={f.scheduleTime} onChange={(e) => set('scheduleTime', e.target.value)} /></Field>
+            {f.schedule !== 'custom' && <Field label="Vreme"><Input type="time" value={f.scheduleTime} onChange={(e) => set('scheduleTime', e.target.value)} /></Field>}
             {f.schedule === 'weekly' && <Field label="Dan u nedelji"><Select value={f.weekday} onChange={(e) => set('weekday', Number(e.target.value))}>{WEEKDAYS.map((d, i) => <option key={d} value={i}>{d}</option>)}</Select></Field>}
             {f.schedule === 'monthly' && <Field label="Dan u mesecu"><Select value={f.monthDay} onChange={(e) => set('monthDay', Number(e.target.value))}>{Array.from({ length: 28 }, (_, i) => <option key={i} value={i + 1}>{i + 1}.</option>)}</Select></Field>}
-            {f.schedule === 'custom' && <Field label="Izraz (cron)" hint="Standardni cron izraz (min sat dan mesec dan-u-nedelji)"><Input value={f.customCron ?? '0 7 * * 1-5'} onChange={(e) => set('customCron', e.target.value)} className="font-mono" /></Field>}
+            {f.schedule === 'custom' && <Field label="Izraz (cron)" className="col-span-2" error={touched ? errors.cron : null} hint="Standardni cron izraz (min sat dan mesec dan-u-nedelji), npr. 0 7 * * 1-5 = radnim danima u 07:00"><Input value={f.customCron ?? DEFAULT_CRON} invalid={touched && !!errors.cron} onChange={(e) => set('customCron', e.target.value)} className="font-mono" /></Field>}
           </div>
           <Field label="Format izveštaja"><Segmented value={f.format} onChange={(v) => set('format', v)} options={[{ id: 'pdf', label: 'PDF', icon: FileText }, { id: 'xlsx', label: 'Excel', icon: FileSpreadsheet }, { id: 'csv', label: 'CSV', icon: FileType2 }]} /></Field>
           <Field label="Primaoci" required error={touched ? errors.recipients : null} hint="Enter dodaje novu email adresu"><MultiSelect allowCustom options={Array.from(new Set([...scope.employees.map((e) => e.email), ...scope.customers.map((c) => c.email)])).map((e) => ({ value: e, label: e }))} value={f.recipients} onChange={(v) => set('recipients', v)} /></Field>

@@ -22,7 +22,7 @@ export const useSession = create<SessionState>()(
     (set) => ({
       userId: null,
       theme: 'light',
-      sidebarExpanded: false,
+      sidebarExpanded: true,
       activeCustomerId: 'all',
       mapLayer: 'auto',
       login: (userId) => set({ userId, activeCustomerId: 'all' }),

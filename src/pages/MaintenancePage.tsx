@@ -54,9 +54,9 @@ export function MaintenancePage() {
   };
 
   const cols: Column<MaintenanceTask>[] = [
-    { key: 'vehicle', header: 'Vozilo', render: (t) => <b className="font-semibold text-slate-900 dark:text-white">{lk.reg(t.vehicleId)}</b>, sortValue: (t) => lk.reg(t.vehicleId) },
+    { key: 'vehicle', header: 'Vozilo', render: (t) => <b className="font-semibold text-primary">{lk.reg(t.vehicleId)}</b>, sortValue: (t) => lk.reg(t.vehicleId) },
     { key: 'cat', header: 'Kategorija', render: (t) => MAINTENANCE_CATEGORY_LABELS[t.category], sortValue: (t) => t.category, hideOnMobile: true },
-    { key: 'title', header: 'Opis', render: (t) => <div className="max-w-[280px]"><div className="truncate font-medium">{t.title}</div><div className="truncate text-[11px] text-slate-400">{t.description}</div></div>, sortValue: (t) => t.title },
+    { key: 'title', header: 'Opis', render: (t) => <div className="max-w-[280px]"><div className="truncate font-medium">{t.title}</div><div className="truncate text-xs text-slate-400">{t.description}</div></div>, sortValue: (t) => t.title },
     {
       key: 'due',
       header: 'Rok',
@@ -78,7 +78,7 @@ export function MaintenancePage() {
             <div className="flex justify-end gap-1" onClick={(e) => e.stopPropagation()}>
               {t.status !== 'completed' && <Button size="xs" variant="success" icon={CheckCircle2} onClick={() => complete(t)}>Završi</Button>}
               {t.status !== 'completed' && <Button size="xs" variant="outline" icon={CalendarDays} onClick={() => setResched(t)}>Pomeri</Button>}
-              <Button size="icon-sm" variant="ghost" icon={Pencil} onClick={() => setModal({ task: t })} />
+              <Button size="icon-sm" variant="ghost" icon={Pencil} onClick={() => setModal({ task: t })} aria-label={`Izmeni zadatak ${t.title}`} title="Izmeni" />
             </div>
           ),
         }]
@@ -113,7 +113,7 @@ export function MaintenancePage() {
           initialSort={{ key: 'due', dir: 'asc' }}
           toolbar={
             <>
-              <Select inputSize="sm" value={cat} onChange={(e) => setCat(e.target.value)} className="!w-44"><option value="">Sve kategorije</option>{Object.entries(MAINTENANCE_CATEGORY_LABELS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</Select>
+              <Select inputSize="sm" value={cat} onChange={(e) => setCat(e.target.value)} className="w-44!"><option value="">Sve kategorije</option>{Object.entries(MAINTENANCE_CATEGORY_LABELS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</Select>
               {bucket && <Button size="sm" variant="ghost" onClick={() => setBucket(null)}>Prikaži sve</Button>}
             </>
           }
@@ -152,16 +152,16 @@ export function MaintenanceCalendar({ tasks, onTask, onDay }: { tasks: Maintenan
     return b === 'completed' ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-500/10 dark:text-emerald-300 line-through' : b === 'overdue' ? 'bg-red-50 text-red-700 dark:bg-red-500/10 dark:text-red-300' : t.priority === 'high' ? 'bg-amber-50 text-amber-800 dark:bg-amber-500/10 dark:text-amber-300' : 'bg-brand-50 text-brand-700 dark:bg-brand-500/10 dark:text-brand-200';
   };
   return (
-    <div className="overflow-hidden rounded-2xl border border-slate-200/80 bg-white dark:border-slate-800 dark:bg-slate-900">
+    <div className="overflow-hidden rounded-xl border border-slate-200/80 bg-white dark:border-slate-800 dark:bg-slate-900">
       <div className="flex items-center justify-between border-b border-slate-100 px-4 py-3 dark:border-slate-800">
         <div className="text-base font-semibold capitalize">{fmtMonth(month)}</div>
         <div className="flex gap-1">
-          <Button size="icon-sm" variant="ghost" icon={ChevronLeft} onClick={() => setMonth(addMonths(month, -1))} />
+          <Button size="icon-sm" variant="ghost" icon={ChevronLeft} onClick={() => setMonth(addMonths(month, -1))} aria-label="Prethodni mesec" title="Prethodni mesec" />
           <Button size="sm" variant="outline" onClick={() => setMonth(startOfMonth(new Date()))}>Danas</Button>
-          <Button size="icon-sm" variant="ghost" icon={ChevronRight} onClick={() => setMonth(addMonths(month, 1))} />
+          <Button size="icon-sm" variant="ghost" icon={ChevronRight} onClick={() => setMonth(addMonths(month, 1))} aria-label="Sledeći mesec" title="Sledeći mesec" />
         </div>
       </div>
-      <div className="grid grid-cols-7 border-b border-slate-100 text-center text-[11px] font-semibold uppercase tracking-wider text-slate-400 dark:border-slate-800">
+      <div className="grid grid-cols-7 border-b border-slate-100 text-center text-xs font-semibold uppercase tracking-wider text-slate-400 dark:border-slate-800">
         {['Pon', 'Uto', 'Sre', 'Čet', 'Pet', 'Sub', 'Ned'].map((d) => <div key={d} className="py-2">{d}</div>)}
       </div>
       <div className="grid grid-cols-7">
@@ -169,18 +169,31 @@ export function MaintenanceCalendar({ tasks, onTask, onDay }: { tasks: Maintenan
           const list = tasks.filter((t) => isSameDay(new Date(t.dueDate), d));
           const isToday = isSameDay(d, new Date());
           return (
-            <div key={d.toISOString()} onClick={() => onDay(d)} className={cn('group min-h-[104px] cursor-pointer border-b border-r border-slate-100 p-1.5 transition hover:bg-slate-50 dark:border-slate-800 dark:hover:bg-slate-800/40', !isSameMonth(d, month) && 'bg-slate-50/60 dark:bg-slate-950/40')}>
+            <div
+              key={d.toISOString()}
+              role="button"
+              tabIndex={0}
+              aria-label={`${format(d, 'd. M. yyyy.')} – ${list.length ? `${list.length} zadataka` : 'nema zadataka'}, dodaj zadatak`}
+              onClick={() => onDay(d)}
+              onKeyDown={(e) => {
+                if ((e.key === 'Enter' || e.key === ' ') && e.target === e.currentTarget) {
+                  e.preventDefault();
+                  onDay(d);
+                }
+              }}
+              className={cn('group min-h-[104px] cursor-pointer border-b border-r border-secondary p-1.5 outline-brand transition hover:bg-primary_hover focus-visible:outline-2 focus-visible:-outline-offset-2', !isSameMonth(d, month) && 'bg-secondary')}
+            >
               <div className="mb-1 flex items-center justify-between">
-                <span className={cn('flex h-6 w-6 items-center justify-center rounded-full text-xs', isToday ? 'bg-brand-600 font-bold text-white' : isSameMonth(d, month) ? 'text-slate-700 dark:text-slate-200' : 'text-slate-300 dark:text-slate-600')}>{format(d, 'd')}</span>
-                <Plus size={13} className="text-slate-300 opacity-0 group-hover:opacity-100" />
+                <span className={cn('flex h-6 w-6 items-center justify-center rounded-full text-xs', isToday ? 'bg-brand-600 font-bold text-white' : isSameMonth(d, month) ? 'text-secondary' : 'text-slate-300 dark:text-slate-600')}>{format(d, 'd')}</span>
+                <Plus size={14} aria-hidden className="text-fg-quaternary opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100" />
               </div>
               <div className="space-y-0.5">
                 {list.slice(0, 3).map((t) => (
-                  <button key={t.id} onClick={(e) => { e.stopPropagation(); onTask(t); }} className={cn('block w-full truncate rounded px-1.5 py-0.5 text-left text-[10px] font-medium', tone(t))} title={`${lk.reg(t.vehicleId)} – ${t.title}`}>
+                  <button key={t.id} onClick={(e) => { e.stopPropagation(); onTask(t); }} className={cn('block w-full truncate rounded-sm px-1.5 py-0.5 text-left text-xs font-medium', tone(t))} title={`${lk.reg(t.vehicleId)} – ${t.title}`}>
                     {lk.reg(t.vehicleId)} · {t.title}
                   </button>
                 ))}
-                {list.length > 3 && <div className="px-1 text-[10px] text-slate-400">+{list.length - 3} još</div>}
+                {list.length > 3 && <div className="px-1 text-xs text-slate-400">+{list.length - 3} još</div>}
               </div>
             </div>
           );

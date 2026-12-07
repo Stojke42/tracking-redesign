@@ -3,7 +3,7 @@ import { ArrowDown, ArrowUp, ChevronLeft, ChevronRight, ChevronsUpDown, Inbox, S
 import { cn } from './cn';
 import { Input } from './forms';
 import { Checkbox } from './forms';
-import { EmptyState } from './primitives';
+import { Button, EmptyState } from './primitives';
 
 export interface Column<T> {
   key: string;
@@ -114,12 +114,12 @@ export function DataTable<T>({
           {toolbar}
         </div>
       ) : null}
-      <div className="min-h-0 flex-1 overflow-auto rounded-xl border border-slate-200/80 bg-white dark:border-slate-800 dark:bg-slate-900">
+      <div className="min-h-0 flex-1 overflow-auto rounded-xl bg-primary shadow-xs ring-1 ring-secondary ring-inset">
         <table className="w-full border-separate border-spacing-0 text-left">
           <thead className={cn(stickyHeader && 'sticky top-0 z-10')}>
             <tr>
               {selection && (
-                <th className="w-9 border-b border-slate-200 bg-slate-50 px-3 dark:border-slate-800 dark:bg-slate-800/80">
+                <th className="w-10 border-b border-secondary bg-secondary px-4">
                   <Checkbox
                     checked={!!allSelected}
                     indeterminate={!allSelected && !!someSelected}
@@ -131,18 +131,19 @@ export function DataTable<T>({
                 <th
                   key={c.key}
                   style={{ width: c.width }}
+                  aria-sort={sort?.key === c.key ? (sort.dir === 'asc' ? 'ascending' : 'descending') : c.sortValue ? 'none' : undefined}
                   className={cn(
-                    'whitespace-nowrap border-b border-slate-200 bg-slate-50 px-3 text-[11px] font-semibold uppercase tracking-wide text-slate-500 dark:border-slate-800 dark:bg-slate-800/80 dark:text-slate-400',
-                    dense ? 'py-2' : 'py-2.5',
+                    'whitespace-nowrap border-b border-secondary bg-secondary px-4 text-xs font-semibold text-quaternary',
+                    dense ? 'py-2' : 'py-3',
                     c.align === 'right' && 'text-right',
                     c.align === 'center' && 'text-center',
                     c.hideOnMobile && 'hidden md:table-cell',
                   )}
                 >
                   {c.sortValue ? (
-                    <button onClick={() => toggleSort(c.key)} className={cn('inline-flex items-center gap-1 hover:text-slate-800 dark:hover:text-slate-200', c.align === 'right' && 'flex-row-reverse')}>
+                    <button type="button" onClick={() => toggleSort(c.key)} className={cn('inline-flex items-center gap-1 rounded-sm outline-brand hover:text-secondary focus-visible:outline-2', c.align === 'right' && 'flex-row-reverse')}>
                       {c.header}
-                      {sort?.key === c.key ? sort.dir === 'asc' ? <ArrowUp size={12} /> : <ArrowDown size={12} /> : <ChevronsUpDown size={12} className="opacity-40" />}
+                      {sort?.key === c.key ? sort.dir === 'asc' ? <ArrowUp size={12} aria-hidden /> : <ArrowDown size={12} aria-hidden /> : <ChevronsUpDown size={12} className="text-fg-quaternary" aria-hidden />}
                     </button>
                   ) : (
                     c.header
@@ -159,14 +160,27 @@ export function DataTable<T>({
                 <tr
                   key={k}
                   onClick={onRowClick ? () => onRowClick(row) : undefined}
+                  // Clickable rows are reachable and openable from the keyboard too.
+                  tabIndex={onRowClick ? 0 : undefined}
+                  onKeyDown={
+                    onRowClick
+                      ? (e) => {
+                          if ((e.key === 'Enter' || e.key === ' ') && e.target === e.currentTarget) {
+                            e.preventDefault();
+                            onRowClick(row);
+                          }
+                        }
+                      : undefined
+                  }
+                  aria-selected={onRowClick ? sel : undefined}
                   className={cn(
-                    'group transition-colors',
+                    'group transition duration-100 ease-linear outline-brand focus-visible:outline-2 focus-visible:-outline-offset-2',
                     onRowClick && 'cursor-pointer',
-                    sel ? 'bg-brand-50/80 dark:bg-brand-500/10' : 'hover:bg-slate-50/80 dark:hover:bg-slate-800/40',
+                    sel ? 'bg-active' : 'hover:bg-primary_hover',
                   )}
                 >
                   {selection && (
-                    <td className="border-b border-slate-100 px-3 dark:border-slate-800/70">
+                    <td className="border-b border-secondary px-4">
                       <Checkbox
                         checked={selection.selected.includes(k)}
                         onChange={(v) => selection.onChange(v ? [...selection.selected, k] : selection.selected.filter((x) => x !== k))}
@@ -177,12 +191,12 @@ export function DataTable<T>({
                     <td
                       key={c.key}
                       className={cn(
-                        'whitespace-nowrap border-b border-slate-100 px-3 text-[13px] text-slate-700 dark:border-slate-800/70 dark:text-slate-200',
-                        dense ? 'py-1.5' : 'py-2.5',
+                        'whitespace-nowrap border-b border-secondary px-4 text-sm text-tertiary',
+                        dense ? 'py-2' : 'py-3',
                         c.align === 'right' && 'text-right tabular-nums',
                         c.align === 'center' && 'text-center',
                         c.hideOnMobile && 'hidden md:table-cell',
-                        sel && i === 0 && !selection && 'shadow-[inset_3px_0_0_#2b7fff]',
+                        sel && i === 0 && !selection && 'shadow-[inset_3px_0_0_var(--color-fg-brand-primary)]',
                         c.className,
                       )}
                     >
@@ -196,23 +210,19 @@ export function DataTable<T>({
         </table>
         {visible.length === 0 && (empty ?? <EmptyState icon={Inbox} title="Nema podataka" description="Nijedan zapis ne odgovara zadatim kriterijumima." />)}
       </div>
-      <div className="flex flex-wrap items-center justify-between gap-2 pt-2.5 text-xs text-slate-500 dark:text-slate-400">
+      <div className="flex flex-wrap items-center justify-between gap-2 pt-3 text-sm text-tertiary">
         <div>
           {sorted.length === 0 ? '0 zapisa' : `${page * pageSize + 1}–${Math.min(sorted.length, (page + 1) * pageSize)} od ${sorted.length} zapisa`}
-          {selection && selection.selected.length > 0 && <span className="ml-2 font-medium text-brand-600">· {selection.selected.length} izabrano</span>}
+          {selection && selection.selected.length > 0 && <span className="ml-2 font-medium text-brand-secondary">· {selection.selected.length} izabrano</span>}
         </div>
         {footer}
         {pages > 1 && (
           <div className="flex items-center gap-1">
-            <button disabled={page === 0} onClick={() => setPage(page - 1)} className="rounded-md p-1 hover:bg-slate-100 disabled:opacity-30 dark:hover:bg-slate-800">
-              <ChevronLeft size={15} />
-            </button>
-            <span className="px-1 font-medium tabular-nums">
-              {page + 1} / {pages}
+            <Button variant="outline" size="icon-sm" icon={ChevronLeft} disabled={page === 0} onClick={() => setPage(page - 1)} aria-label="Prethodna strana" />
+            <span className="px-2 font-medium tabular-nums text-secondary" aria-live="polite">
+              Strana {page + 1} od {pages}
             </span>
-            <button disabled={page >= pages - 1} onClick={() => setPage(page + 1)} className="rounded-md p-1 hover:bg-slate-100 disabled:opacity-30 dark:hover:bg-slate-800">
-              <ChevronRight size={15} />
-            </button>
+            <Button variant="outline" size="icon-sm" icon={ChevronRight} disabled={page >= pages - 1} onClick={() => setPage(page + 1)} aria-label="Sledeća strana" />
           </div>
         )}
       </div>

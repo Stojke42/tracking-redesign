@@ -19,7 +19,7 @@ export function TechnicalDashboard() {
   return (
     <PageContainer>
       <PageHeader icon={Cpu} title="Tehnički panel" subtitle={`GPS Integrator · ${scope.customers.map((x) => x.name).join(', ')}`} />
-      <div className="mb-4 flex items-start gap-3 rounded-2xl border border-amber-200 bg-amber-50 p-3.5 text-[13px] text-amber-800 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-200">
+      <div className="mb-4 flex items-start gap-3 rounded-xl border border-amber-200 bg-amber-50 p-3.5 text-sm text-amber-800 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-200">
         <ShieldOff size={18} className="mt-0.5 shrink-0" />
         <div>
           <b>Tehnički pristup bez mape praćenja.</b> Uloga GPS Integrator vidi uređaje, dodele i sirove telemetrijske vrednosti (uključujući koordinate kao brojeve), ali nema pristup operativnoj mapi, istoriji kretanja ni administraciji zaposlenih.
@@ -50,13 +50,13 @@ export function TechnicalVehiclesPage() {
   const positions = useLive((s) => s.positions);
   const [assignFor, setAssignFor] = useState<Vehicle | null>(null);
   const cols: Column<Vehicle>[] = [
-    { key: 'reg', header: 'Registracija', render: (v) => <span className="font-semibold text-slate-900 dark:text-white">{v.registration}</span>, sortValue: (v) => v.registration },
+    { key: 'reg', header: 'Registracija', render: (v) => <span className="font-semibold text-primary">{v.registration}</span>, sortValue: (v) => v.registration },
     { key: 'name', header: 'Vozilo', render: (v) => v.name, sortValue: (v) => v.name },
     { key: 'type', header: 'Tip', render: (v) => VEHICLE_TYPE_LABELS[v.type], hideOnMobile: true },
     { key: 'customer', header: 'Klijent', render: (v) => lk.customers.get(v.customerId)?.name, hideOnMobile: true },
     { key: 'dev', header: 'GPS uređaj', render: (v) => { const d = v.gpsDeviceId ? lk.devices.get(v.gpsDeviceId) : null; return d ? <span className="text-xs">{d.model} · <span className="font-mono">{d.imei}</span></span> : <Badge tone="amber">Bez uređaja</Badge>; } },
     { key: 'status', header: 'Status', render: (v) => { const d = v.gpsDeviceId ? lk.devices.get(v.gpsDeviceId) : null; return d ? <DeviceStatusBadge status={d.status} /> : '—'; } },
-    { key: 'coords', header: 'Sirove koordinate', render: (v) => { const p = positions[v.id]; return p && p.state !== 'nogps' ? <span className="font-mono text-[11px]">{p.lat.toFixed(6)}, {p.lng.toFixed(6)}</span> : '—'; }, hideOnMobile: true },
+    { key: 'coords', header: 'Sirove koordinate', render: (v) => { const p = positions[v.id]; return p && p.state !== 'nogps' ? <span className="font-mono text-xs">{p.lat.toFixed(6)}, {p.lng.toFixed(6)}</span> : '—'; }, hideOnMobile: true },
     { key: 'last', header: 'Poslednja kom.', render: (v) => { const p = positions[v.id]; return p && p.lastUpdate ? <span title={fmtDateTimeSec(p.lastUpdate)}>{fmtRelative(p.lastUpdate)}</span> : '—'; } },
     { key: 'act', header: '', render: (v) => <Button size="xs" variant="outline" icon={Link2} onClick={(e) => { e.stopPropagation(); setAssignFor(v); }}>{v.gpsDeviceId ? 'Zameni' : 'Dodeli'}</Button>, align: 'right' },
   ];

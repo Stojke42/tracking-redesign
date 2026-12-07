@@ -36,7 +36,9 @@ Višefazni `Dockerfile` gradi aplikaciju (Node 22) i servira statički build pre
 
 ## Stack
 
-React 18 + TypeScript, Vite, Tailwind CSS, Zustand (stanje + persist), React Leaflet (OpenStreetMap / Esri pločice), Recharts, date-fns, jsPDF + autotable (PDF sa srpskim karakterima – DejaVu font), SheetJS (Excel), lucide-react.
+React 19 + TypeScript, Vite 7, Tailwind CSS 4, Untitled UI (React Aria komponente, `src/components/base`, `application`, `foundations`), Zustand (stanje + persist), React Leaflet 5 (OpenStreetMap / Esri pločice), Recharts, date-fns, jsPDF + autotable (PDF sa srpskim karakterima – DejaVu font), write-excel-file (Excel), lucide-react. Za razvoj bez Dockera potreban je Node 20.19+.
+
+Pregled poslednjeg redizajna i ispravki: [IZMENE.md](IZMENE.md).
 
 ## Korisnički nalozi
 

@@ -16,7 +16,7 @@ export function DeviceTable({ devices, onOpen, selectedId, pageSize = 15 }: { de
   const [status, setStatus] = useState('');
   const rows = devices.filter((d) => !status || d.status === status);
   const cols: Column<GpsDevice>[] = [
-    { key: 'model', header: 'Model', render: (d) => <span className="font-semibold text-slate-900 dark:text-white">{d.model}</span>, sortValue: (d) => d.model },
+    { key: 'model', header: 'Model', render: (d) => <span className="font-semibold text-primary">{d.model}</span>, sortValue: (d) => d.model },
     { key: 'imei', header: 'IMEI', render: (d) => <span className="font-mono text-xs">{d.imei}</span>, sortValue: (d) => d.imei },
     { key: 'serial', header: 'Serijski br.', render: (d) => <span className="font-mono text-xs">{d.serial}</span>, hideOnMobile: true },
     { key: 'customer', header: 'Klijent', render: (d) => lk.customers.get(d.customerId)?.name, sortValue: (d) => lk.customers.get(d.customerId)?.name, hideOnMobile: true },
@@ -40,7 +40,7 @@ export function DeviceTable({ devices, onOpen, selectedId, pageSize = 15 }: { de
       pageSize={pageSize}
       dense
       toolbar={
-        <Select inputSize="sm" value={status} onChange={(e) => setStatus(e.target.value)} className="!w-44">
+        <Select inputSize="sm" value={status} onChange={(e) => setStatus(e.target.value)} className="w-44!">
           <option value="">Svi statusi</option>
           <option value="online">Online</option>
           <option value="offline">Offline</option>

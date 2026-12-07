@@ -8,7 +8,7 @@ import type {
   Permission,
   RouteType,
 } from '@/types';
-import { createSeedDb, DEMO_USERS, shiftDb } from '@/lib/seed';
+import { createSeedDb, DEMO_USERS, recordKey, shiftDb } from '@/lib/seed';
 import { resolveUser, PASSWORD_RULES } from '@/lib/account';
 import { sha256 } from '@/lib/auth';
 import { computeScope } from '@/lib/scope';
@@ -32,10 +32,16 @@ interface GuardOpts {
 interface DbState {
   db: Database;
   dataDay: string;
+  /** Records whose dates the user (or the app, at a real moment) set: they are not moved when the demo day changes. */
+  touched: string[];
   upsert: <K extends Collections>(key: K, item: ItemOf<K>, perm: Permission | null, log?: string) => boolean;
   remove: <K extends Collections>(key: K, id: string, perm: Permission | null, log?: string) => boolean;
   patch: <K extends Collections>(key: K, id: string, partial: Partial<ItemOf<K>>, perm: Permission | null, log?: string) => boolean;
   moveVehicle: (vehicleId: string, groupId: string) => boolean;
+  /** Deletes a group in one step: moves its vehicles, and removes it from employees, alarm rules and report templates. */
+  deleteGroup: (groupId: string, targetGroupId: string | null) => boolean;
+  /** Deletes a geofence and clears every reference to it (zone alarm rules, employees' home location). */
+  deleteGeofence: (geofenceId: string) => boolean;
   assignDevice: (deviceId: string, vehicleId: string | null) => boolean;
   identifyDriver: (vehicleId: string, employeeId: string | null, method?: 'rfid' | 'default') => void;
   setRouteType: (routeId: string, type: RouteType | null) => boolean;
@@ -56,6 +62,8 @@ export interface OwnProfilePatch {
   address?: string;
   birthDate?: string;
 }
+
+const addTouched = (cur: string[], keys: string[]) => (keys.every((k) => cur.includes(k)) ? cur : [...new Set([...cur, ...keys])]);
 
 const todayKey = () => startOfDay(new Date()).toISOString();
 
@@ -93,6 +101,7 @@ export const useDb = create<DbState>()(
     (set, get) => ({
       db: createSeedDb(),
       dataDay: todayKey(),
+      touched: [],
 
       upsert: (key, item, perm, logMsg) => {
         const it = item as unknown as { id: string } & Record<string, unknown>;
@@ -101,7 +110,7 @@ export const useDb = create<DbState>()(
           const arr = s.db[key] as unknown as { id: string }[];
           const exists = arr.some((x) => x.id === it.id);
           const next = exists ? arr.map((x) => (x.id === it.id ? it : x)) : [it, ...arr];
-          return { db: { ...s.db, [key]: next } };
+          return { db: { ...s.db, [key]: next }, touched: addTouched(s.touched, [recordKey(key, it.id)]) };
         });
         if (logMsg) get().log(key, it.id, logMsg, (it.customerId as string) ?? null);
         return true;
@@ -139,6 +148,61 @@ export const useDb = create<DbState>()(
         return true;
       },
 
+      deleteGroup: (groupId, targetGroupId) => {
+        const { db } = get();
+        const g = db.groups.find((x) => x.id === groupId);
+        if (!g) return false;
+        // every check runs before anything changes, so a refused delete leaves the data as it was
+        if (!guard('groups.manage', { customerId: g.customerId, groupId })) return false;
+        const vs = db.vehicles.filter((v) => v.groupId === groupId);
+        const target = targetGroupId ? db.groups.find((x) => x.id === targetGroupId) : null;
+        if (vs.length && (!target || target.id === groupId)) {
+          toast.error('Brisanje nije moguće', 'Izaberite grupu u koju će vozila biti premeštena.');
+          return false;
+        }
+        if (target && (target.customerId !== g.customerId || !guard('groups.manage', { groupId: target.id }))) {
+          if (target.customerId !== g.customerId) toast.error('Brisanje nije moguće', 'Vozila mogu biti premeštena samo u grupu istog klijenta.');
+          return false;
+        }
+        const drop = (ids: string[]) => ids.filter((x) => x !== groupId);
+        // an empty target list means "all vehicles": a rule or report that only targeted this group is switched off instead
+        const unlink = <T extends { groupIds: string[]; vehicleIds: string[]; enabled: boolean }>(x: T): T => {
+          if (!x.groupIds.includes(groupId)) return x;
+          const groupIds = drop(x.groupIds);
+          return { ...x, groupIds, enabled: x.enabled && (groupIds.length > 0 || x.vehicleIds.length > 0) };
+        };
+        set((s) => ({
+          db: {
+            ...s.db,
+            groups: s.db.groups.filter((x) => x.id !== groupId),
+            vehicles: target ? s.db.vehicles.map((v) => (v.groupId === groupId ? { ...v, groupId: target.id } : v)) : s.db.vehicles,
+            employees: s.db.employees.map((e) => (e.groupIds.includes(groupId) ? { ...e, groupIds: drop(e.groupIds) } : e)),
+            alerts: s.db.alerts.map(unlink),
+            reportTemplates: s.db.reportTemplates.map(unlink),
+          },
+        }));
+        get().log('groups', groupId, `Obrisana grupa „${g.name}”${vs.length && target ? ` (${vs.length} vozila premešteno u ${target.name})` : ''}`, g.customerId);
+        return true;
+      },
+
+      deleteGeofence: (geofenceId) => {
+        const { db } = get();
+        const gf = db.geofences.find((x) => x.id === geofenceId);
+        if (!gf) return false;
+        if (!guard('geofences.manage', { customerId: gf.customerId })) return false;
+        set((s) => ({
+          db: {
+            ...s.db,
+            geofences: s.db.geofences.filter((x) => x.id !== geofenceId),
+            // a zone rule without its zone cannot fire: switch it off and let the user pick a new zone
+            alerts: s.db.alerts.map((a) => (a.geofenceId === geofenceId ? { ...a, geofenceId: null, enabled: false } : a)),
+            employees: s.db.employees.map((e) => (e.homeGeofenceId === geofenceId ? { ...e, homeGeofenceId: null } : e)),
+          },
+        }));
+        get().log('geofences', geofenceId, `Obrisana specijalna lokacija „${gf.name}”`, gf.customerId);
+        return true;
+      },
+
       assignDevice: (deviceId, vehicleId) => {
         const { db } = get();
         const dev = db.gpsDevices.find((d) => d.id === deviceId);
@@ -173,7 +237,10 @@ export const useDb = create<DbState>()(
             const v = vehicles.find((x) => x.id === vehicleId)!;
             idents = [...idents, { vehicleId, activeDriverId: v.defaultDriverId, method: 'default', identifiedAt: new Date().toISOString() }];
           }
-          return { db: { ...s.db, gpsDevices: devices, vehicles, driverIdentifications: idents } };
+          return {
+            db: { ...s.db, gpsDevices: devices, vehicles, driverIdentifications: idents },
+            touched: addTouched(s.touched, [recordKey('gpsDevices', deviceId), ...(vehicleId ? [recordKey('driverIdentifications', vehicleId)] : [])]),
+          };
         });
         get().log(
           'gps_device',
@@ -188,7 +255,10 @@ export const useDb = create<DbState>()(
       identifyDriver: (vehicleId, employeeId, method = 'rfid') => {
         set((s) => {
           const others = s.db.driverIdentifications.filter((d) => d.vehicleId !== vehicleId);
-          return { db: { ...s.db, driverIdentifications: [...others, { vehicleId, activeDriverId: employeeId, method, identifiedAt: new Date().toISOString() }] } };
+          return {
+            db: { ...s.db, driverIdentifications: [...others, { vehicleId, activeDriverId: employeeId, method, identifiedAt: new Date().toISOString() }] },
+            touched: addTouched(s.touched, [recordKey('driverIdentifications', vehicleId)]),
+          };
         });
         const db = get().db;
         const v = db.vehicles.find((x) => x.id === vehicleId);
@@ -264,7 +334,7 @@ export const useDb = create<DbState>()(
         return null;
       },
 
-      resetDemo: () => set({ db: createSeedDb(), dataDay: todayKey() }),
+      resetDemo: () => set({ db: createSeedDb(), dataDay: todayKey(), touched: [] }),
     }),
     {
       name: 'stfleet-db-v2',
@@ -292,8 +362,9 @@ export const useDb = create<DbState>()(
         const p = persisted as Partial<DbState> | undefined;
         if (!p?.db) return current;
         const shift = p.dataDay ? differenceInCalendarDays(new Date(todayKey()), new Date(p.dataDay)) : 0;
-        const db = shiftDb(p.db as Database, shift);
-        return { ...current, db: { ...current.db, ...db, accounts: db.accounts ?? {}, settings: { ...current.db.settings, ...db.settings } }, dataDay: todayKey() };
+        const touched = p.touched ?? [];
+        const db = shiftDb(p.db as Database, shift, new Set(touched));
+        return { ...current, db: { ...current.db, ...db, accounts: db.accounts ?? {}, settings: { ...current.db.settings, ...db.settings } }, dataDay: todayKey(), touched };
       },
     },
   ),

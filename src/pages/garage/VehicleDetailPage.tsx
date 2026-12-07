@@ -45,13 +45,13 @@ export function VehicleIllustration({ v, className }: { v: Vehicle; className?: 
   const Icon = VEHICLE_TYPE_ICONS[v.type];
   const gradient = { car: 'from-sky-500 to-brand-700', van: 'from-brand-500 to-navy-700', truck: 'from-amber-500 to-orange-700', bus: 'from-emerald-500 to-teal-700', other: 'from-yellow-500 to-amber-700' }[v.type];
   return (
-    <div className={cn('relative flex items-center justify-center overflow-hidden rounded-2xl bg-gradient-to-br text-white', gradient, className)}>
+    <div className={cn('relative flex items-center justify-center overflow-hidden rounded-xl bg-linear-to-br text-white', gradient, className)}>
       <svg className="absolute inset-0 h-full w-full opacity-20" aria-hidden>
         <circle cx="85%" cy="15%" r="60" fill="white" />
         <circle cx="10%" cy="110%" r="80" fill="white" />
       </svg>
       <Icon size={64} strokeWidth={1.4} className="relative drop-shadow-lg" />
-      <div className="absolute bottom-2 left-1/2 -translate-x-1/2 rounded-md bg-white px-2 py-0.5 font-mono text-[11px] font-bold tracking-wider text-navy-900 shadow">{v.registration}</div>
+      <div className="absolute bottom-2 left-1/2 -translate-x-1/2 rounded-md bg-white px-2 py-0.5 font-mono text-xs font-bold tracking-wider text-navy-900 shadow-sm">{v.registration}</div>
     </div>
   );
 }
@@ -125,12 +125,12 @@ function VehicleDetail({ v }: { v: Vehicle }) {
           <VehicleIllustration v={v} className="h-40 w-full shrink-0 md:w-64" />
           <div className="min-w-0 flex-1">
             <div className="flex flex-wrap items-center gap-2">
-              <h1 className="text-2xl font-semibold tracking-tight text-slate-900 dark:text-white">{v.registration}</h1>
+              <h1 className="text-2xl font-semibold tracking-tight text-primary">{v.registration}</h1>
               {v.status === 'inactive' ? <Badge>Neaktivno</Badge> : <VehicleStatusBadge live={live} />}
               <Badge tone="blue" icon={Icon}>{VEHICLE_TYPE_LABELS[v.type]}</Badge>
             </div>
             <div className="mt-0.5 text-sm text-slate-500">
-              {v.make} {v.model} · {v.year} · grupa <b className="font-medium text-slate-700 dark:text-slate-200">{lk.groups.get(v.groupId)?.name}</b> · {lk.customers.get(v.customerId)?.name}
+              {v.make} {v.model} · {v.year} · grupa <b className="font-medium text-secondary">{lk.groups.get(v.groupId)?.name}</b> · {lk.customers.get(v.customerId)?.name}
             </div>
             <div className="mt-4 grid grid-cols-2 gap-3 lg:grid-cols-4">
               <Kpi label="Kilometraža" value={fmtKm(live?.odometer ?? v.odometer, 0)} />
@@ -159,7 +159,7 @@ function VehicleDetail({ v }: { v: Vehicle }) {
                 <KeyValue cols={1} items={[{ label: 'Vozač', value: lk.empName(ident?.activeDriverId ?? v.defaultDriverId) }, { label: 'Identifikacija', value: ident?.method === 'rfid' ? 'RFID kartica' : 'Podrazumevani vozač' }]} />
                 <KeyValue cols={1} items={[{ label: 'Pozicija', value: <span className="font-mono text-xs">{live.lat.toFixed(5)}, {live.lng.toFixed(5)}</span> }, { label: 'Napon', value: `${fmtNum(live.extVoltage, 1)} V` }]} />
                 <div>
-                  <div className="text-[11px] font-medium uppercase tracking-wide text-slate-400">Gorivo</div>
+                  <div className="text-xs font-medium uppercase tracking-wide text-slate-400">Gorivo</div>
                   <div className="mb-1.5 mt-0.5 text-sm font-medium">{fmtL(live.fuel)} / {v.tankCapacity} L</div>
                   <ProgressBar value={fuelPct} tone={fuelPct < 20 ? 'red' : fuelPct < 35 ? 'amber' : 'green'} />
                 </div>
@@ -172,7 +172,7 @@ function VehicleDetail({ v }: { v: Vehicle }) {
             <CardHeader title="Predstojeće održavanje" icon={Wrench} />
             <ul className="space-y-2">
               {openTasks.slice(0, 5).map((t) => (
-                <li key={t.id} className="flex items-center gap-2.5 text-[13px]">
+                <li key={t.id} className="flex items-center gap-2.5 text-sm">
                   <Badge tone={PRIORITY_TONE[t.priority]}>{PRIORITY_LABELS[t.priority]}</Badge>
                   <span className="flex-1 truncate">{t.title}</span>
                   <span className={cn('text-xs', new Date(t.dueDate).getTime() < Date.now() ? 'font-semibold text-red-600' : 'text-slate-500')}>{fmtDate(t.dueDate)}</span>
@@ -305,8 +305,8 @@ function VehicleDetail({ v }: { v: Vehicle }) {
 function Kpi({ label, value, warn }: { label: string; value: string; warn?: boolean }) {
   return (
     <div className="rounded-xl bg-slate-50 px-3 py-2 dark:bg-slate-800/60">
-      <div className="text-[10px] font-medium uppercase tracking-wide text-slate-400">{label}</div>
-      <div className={cn('text-[15px] font-semibold text-slate-900 dark:text-white', warn && 'text-red-600 dark:text-red-400')}>{value}</div>
+      <div className="text-xs font-medium uppercase tracking-wide text-slate-400">{label}</div>
+      <div className={cn('text-[15px] font-semibold text-primary', warn && 'text-red-600 dark:text-red-400')}>{value}</div>
     </div>
   );
 }
@@ -317,9 +317,9 @@ export function ActivityList({ items }: { items: { id: string; timestamp: string
     <ol className="relative space-y-3 border-l-2 border-slate-100 pl-4 dark:border-slate-800">
       {items.map((a) => (
         <li key={a.id} className="relative">
-          <span className="absolute -left-[21px] top-1 h-2.5 w-2.5 rounded-full bg-brand-500 ring-4 ring-white dark:ring-slate-900" />
-          <div className="text-[13px] font-medium text-slate-800 dark:text-slate-100">{a.action}</div>
-          <div className="text-[11px] text-slate-400">{fmtDateTime(a.timestamp)} · {a.userName}</div>
+          <span className="absolute left-[-21px] top-1 h-2.5 w-2.5 rounded-full bg-brand-500 ring-4 ring-white dark:ring-slate-900" />
+          <div className="text-sm font-medium text-primary">{a.action}</div>
+          <div className="text-xs text-slate-400">{fmtDateTime(a.timestamp)} · {a.userName}</div>
         </li>
       ))}
     </ol>
@@ -367,7 +367,7 @@ function DriversTab({ v, routes, onIdentify }: { v: Vehicle; routes: ReturnType<
         </div>
         {(scope.can('vehicles.edit') || scope.can('employees.manage')) && (
           <div className="mt-5 rounded-xl border border-slate-200/80 p-3.5 dark:border-slate-800">
-            <div className="mb-1 flex items-center gap-1.5 text-[13px] font-semibold"><Nfc size={15} className="text-brand-600" /> Ručna identifikacija vozača</div>
+            <div className="mb-1 flex items-center gap-1.5 text-sm font-semibold"><Nfc size={15} className="text-brand-600" /> Ručna identifikacija vozača</div>
             <p className="mb-2.5 text-xs text-slate-500">Kada se drugi vozač identifikuje, podrazumevani vozač gubi pravo praćenja ovog vozila u vozačkom panelu.</p>
             <div className="flex gap-2">
               <Select inputSize="sm" value={sel} onChange={(e) => setSel(e.target.value)}>
@@ -387,8 +387,8 @@ function DriversTab({ v, routes, onIdentify }: { v: Vehicle; routes: ReturnType<
             <li key={id} className="flex items-center gap-3">
               <Avatar name={lk.empName(id)} size={30} color="#64748b" />
               <div className="flex-1">
-                <div className="text-[13px] font-medium">{lk.empName(id)}</div>
-                <div className="text-[11px] text-slate-400">{s.trips} vožnji</div>
+                <div className="text-sm font-medium">{lk.empName(id)}</div>
+                <div className="text-xs text-slate-400">{s.trips} vožnji</div>
               </div>
               <div className="text-sm font-semibold">{fmtKm(s.km, 0)}</div>
             </li>
@@ -405,9 +405,9 @@ function DriverRow({ label, name, hint }: { label: string; name: string; hint?: 
     <div className="flex items-center gap-3 rounded-xl bg-slate-50 p-3 dark:bg-slate-800/50">
       <Avatar name={name} size={34} />
       <div>
-        <div className="text-[11px] text-slate-400">{label}</div>
+        <div className="text-xs text-slate-400">{label}</div>
         <div className="text-sm font-semibold">{name}</div>
-        {hint && <div className="text-[11px] text-slate-400">{hint}</div>}
+        {hint && <div className="text-xs text-slate-400">{hint}</div>}
       </div>
     </div>
   );
@@ -453,7 +453,7 @@ function FuelTab({ v, routes, fuelEvents }: { v: Vehicle; routes: ReturnType<typ
         <CardHeader title="Promene nivoa goriva" icon={Fuel} />
         <ul className="divide-y divide-slate-100 dark:divide-slate-800">
           {fuelEvents.slice().reverse().map((f) => (
-            <li key={f.id} className="flex items-center gap-3 py-2 text-[13px]">
+            <li key={f.id} className="flex items-center gap-3 py-2 text-sm">
               <span className={cn('flex h-7 w-7 items-center justify-center rounded-lg text-white', f.difference > 0 ? 'bg-emerald-500' : 'bg-red-500')}><Fuel size={14} /></span>
               <span className="w-36 text-slate-500">{fmtDateTime(f.timestamp)}</span>
               <span className="flex-1 truncate">{f.address}</span>
@@ -502,7 +502,7 @@ function DocumentsTab({ v }: { v: Vehicle }) {
         title="Dokumenta vozila"
         icon={FileText}
         actions={
-          <label className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-lg bg-brand-600 px-3 text-[13px] font-medium text-white hover:bg-brand-700">
+          <label className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-lg bg-brand-600 px-3 text-sm font-medium text-white hover:bg-brand-700">
             <Upload size={15} /> Otpremi
             <input
               type="file"
@@ -529,8 +529,8 @@ function DocumentsTab({ v }: { v: Vehicle }) {
           <li key={d.name} className="flex items-center gap-3 py-2.5">
             <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-red-50 text-red-600 dark:bg-red-500/10"><FileText size={17} /></div>
             <div className="min-w-0 flex-1">
-              <div className="truncate text-[13px] font-medium">{d.name}</div>
-              <div className="text-[11px] text-slate-400">{d.type} · {fmtDate(d.date)} · {d.size}</div>
+              <div className="truncate text-sm font-medium">{d.name}</div>
+              <div className="text-xs text-slate-400">{d.type} · {fmtDate(d.date)} · {d.size}</div>
             </div>
             {d.type === 'Otpremljeno' && <Badge tone="green" icon={CheckCircle2}>Novo</Badge>}
             <Button size="xs" variant="outline" icon={Download} onClick={() => download(d.name, d.type)}>Preuzmi</Button>

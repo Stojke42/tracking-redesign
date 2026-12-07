@@ -89,14 +89,36 @@ export function createSeedDb(): Database {
   return shiftDb(db, s);
 }
 
-/** Shifts all date fields of mutable collections by N days. */
-export function shiftDb(db: Database, days: number): Database {
+/** Ids of records that come from the seed JSON, per collection. Only these are moved along with "today". */
+const idsOf = (arr: unknown) => new Set((arr as { id: string }[]).map((x) => x.id));
+export const SEED_IDS: Record<string, Set<string>> = {
+  vehicles: idsOf(vehicles),
+  gpsDevices: idsOf(gpsDevices),
+  driverIdentifications: new Set((driverIdentifications as { vehicleId: string }[]).map((x) => x.vehicleId)),
+  inventory: idsOf(inventory),
+  maintenance: idsOf(maintenance),
+  notifications: idsOf(notifications),
+  reportTemplates: idsOf(reportTemplates),
+  activityLog: idsOf(activityLog),
+};
+
+/** A record key as used by the "touched" list: collection plus id (vehicle id for driver identifications). */
+export const recordKey = (collection: string, id: string) => `${collection}:${id}`;
+
+/**
+ * Shifts the date fields of mutable collections by N days.
+ * With `touched`, only untouched seed records are shifted: dates the user entered, and records the app created
+ * at a real moment (alerts, log entries, new items), keep their value when the demo moves to a new day.
+ */
+export function shiftDb(db: Database, days: number, touched?: ReadonlySet<string>): Database {
   if (!days) return db;
   const sh = (v: string | null) => shiftIso(v, days);
-  db.vehicles.forEach((v) => (v.registrationExpiry = sh(v.registrationExpiry) ?? v.registrationExpiry));
-  db.gpsDevices.forEach((d) => (d.installedAt = sh(d.installedAt)));
-  db.driverIdentifications.forEach((d) => (d.identifiedAt = sh(d.identifiedAt)!));
+  const may = (collection: string, id: string) => !touched || (SEED_IDS[collection]?.has(id) && !touched.has(recordKey(collection, id)));
+  db.vehicles.forEach((v) => may('vehicles', v.id) && (v.registrationExpiry = sh(v.registrationExpiry) ?? v.registrationExpiry));
+  db.gpsDevices.forEach((d) => may('gpsDevices', d.id) && (d.installedAt = sh(d.installedAt)));
+  db.driverIdentifications.forEach((d) => may('driverIdentifications', d.vehicleId) && (d.identifiedAt = sh(d.identifiedAt)!));
   db.inventory.forEach((i) => {
+    if (!may('inventory', i.id)) return;
     i.validUntil = sh(i.validUntil);
     i.createdAt = sh(i.createdAt)!;
     i.history.forEach((h) => (h.date = sh(h.date)!));
@@ -106,12 +128,13 @@ export function shiftDb(db: Database, days: number): Database {
     }
   });
   db.maintenance.forEach((m) => {
+    if (!may('maintenance', m.id)) return;
     m.dueDate = sh(m.dueDate)!;
     m.completedAt = sh(m.completedAt);
     m.createdAt = sh(m.createdAt)!;
   });
-  db.notifications.forEach((n) => (n.timestamp = sh(n.timestamp)!));
-  db.reportTemplates.forEach((r) => (r.lastRun = sh(r.lastRun)));
-  db.activityLog.forEach((a) => (a.timestamp = sh(a.timestamp)!));
+  db.notifications.forEach((n) => may('notifications', n.id) && (n.timestamp = sh(n.timestamp)!));
+  db.reportTemplates.forEach((r) => may('reportTemplates', r.id) && (r.lastRun = sh(r.lastRun)));
+  db.activityLog.forEach((a) => may('activityLog', a.id) && (a.timestamp = sh(a.timestamp)!));
   return db;
 }

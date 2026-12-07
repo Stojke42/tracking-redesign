@@ -52,14 +52,14 @@ export function GroupsPage() {
   }, [scope.groups]);
 
   const tableCols: Column<Group>[] = [
-    { key: 'name', header: 'Grupa', render: (g) => <span className="flex items-center gap-2 font-semibold"><span className="h-3 w-3 rounded" style={{ background: g.color }} />{g.name}</span>, sortValue: (g) => g.name },
+    { key: 'name', header: 'Grupa', render: (g) => <span className="flex items-center gap-2 font-semibold"><span className="h-3 w-3 rounded-sm" style={{ background: g.color }} />{g.name}</span>, sortValue: (g) => g.name },
     { key: 'customer', header: 'Klijent', render: (g) => lk.customers.get(g.customerId)?.name, sortValue: (g) => lk.customers.get(g.customerId)?.name },
     { key: 'vehicles', header: 'Vozila', render: (g) => stats(g).vs.length, sortValue: (g) => stats(g).vs.length, align: 'right' },
     { key: 'emps', header: 'Zaposleni', render: (g) => stats(g).emps.length, sortValue: (g) => stats(g).emps.length, align: 'right' },
     { key: 'active', header: 'Aktivna', render: (g) => <Badge tone="green">{stats(g).active}</Badge>, align: 'right' },
     { key: 'inactive', header: 'Neaktivna / bez GPS', render: (g) => <Badge tone={stats(g).inactive ? 'amber' : 'slate'}>{stats(g).inactive}</Badge>, align: 'right' },
     { key: 'desc', header: 'Opis', render: (g) => <span className="block max-w-xs truncate text-slate-500">{g.description}</span>, hideOnMobile: true },
-    ...(canManage ? [{ key: 'act', header: '', align: 'right' as const, render: (g: Group) => <div className="flex justify-end gap-1"><Button size="icon-sm" variant="ghost" icon={Pencil} onClick={(e) => { e.stopPropagation(); setEdit(g); }} /><Button size="icon-sm" variant="ghost" icon={Trash2} onClick={(e) => { e.stopPropagation(); setDel(g); }} /></div> }] : []),
+    ...(canManage ? [{ key: 'act', header: '', align: 'right' as const, render: (g: Group) => <div className="flex justify-end gap-1"><Button size="icon-sm" variant="ghost" icon={Pencil} onClick={(e) => { e.stopPropagation(); setEdit(g); }} aria-label={`Izmeni grupu ${g.name}`} title="Izmeni" /><Button size="icon-sm" variant="ghost" icon={Trash2} onClick={(e) => { e.stopPropagation(); setDel(g); }} aria-label={`Obriši grupu ${g.name}`} title="Obriši" /></div> }] : []),
   ];
 
   return (
@@ -98,7 +98,7 @@ export function GroupsPage() {
                     <div className="flex items-start gap-3 p-4 pb-3">
                       <div className="flex h-10 w-10 items-center justify-center rounded-xl text-white" style={{ background: g.color }}><FolderTree size={18} /></div>
                       <div className="min-w-0 flex-1">
-                        <div className="font-semibold text-slate-900 dark:text-white">{g.name}</div>
+                        <div className="font-semibold text-primary">{g.name}</div>
                         <div className="truncate text-xs text-slate-500">{lk.customers.get(g.customerId)?.name} · {g.description}</div>
                       </div>
                       {canManage && (
@@ -111,8 +111,8 @@ export function GroupsPage() {
                     <div className="grid grid-cols-4 gap-px border-y border-slate-100 bg-slate-100 dark:border-slate-800 dark:bg-slate-800">
                       {[['Vozila', s.vs.length], ['Zaposleni', s.emps.length], ['Aktivna', s.active], ['Neaktivna', s.inactive]].map(([l, n]) => (
                         <div key={l as string} className="bg-white px-3 py-2 text-center dark:bg-slate-900">
-                          <div className="text-base font-semibold text-slate-900 dark:text-white">{n as number}</div>
-                          <div className="text-[10px] uppercase tracking-wide text-slate-400">{l as string}</div>
+                          <div className="text-base font-semibold text-primary">{n as number}</div>
+                          <div className="text-xs uppercase tracking-wide text-slate-400">{l as string}</div>
                         </div>
                       ))}
                     </div>
@@ -125,12 +125,12 @@ export function GroupsPage() {
                             key={v.id}
                             draggable={canManage}
                             onDragStart={(e) => e.dataTransfer.setData('text/vehicle', v.id)}
-                            className={cn('group flex items-center gap-2 rounded-lg px-2 py-1.5 hover:bg-slate-50 dark:hover:bg-slate-800/60', canManage && 'cursor-grab active:cursor-grabbing')}
+                            className={cn('group flex items-center gap-2 rounded-lg px-2 py-1.5 hover:bg-primary_hover/60', canManage && 'cursor-grab active:cursor-grabbing')}
                           >
                             {canManage && <GripVertical size={14} className="text-slate-300" />}
                             <I size={15} className="text-slate-400" />
-                            <button onClick={() => nav(`/garage/vehicles/${v.id}`)} className="text-[13px] font-semibold text-slate-800 hover:text-brand-600 dark:text-slate-100">{v.registration}</button>
-                            <span className="truncate text-[11px] text-slate-400">{v.name}</span>
+                            <button onClick={() => nav(`/garage/vehicles/${v.id}`)} className="text-sm font-semibold text-slate-800 hover:text-brand-600 dark:text-slate-100">{v.registration}</button>
+                            <span className="truncate text-xs text-slate-400">{v.name}</span>
                             <span className="ml-auto"><VehicleStatusBadge live={positions[v.id]} compact /></span>
                             {canManage && <Button size="xs" variant="ghost" icon={ArrowRightLeft} className="opacity-0 group-hover:opacity-100" onClick={() => setMove({ vehicleId: v.id })} title="Premesti" />}
                           </li>
@@ -138,7 +138,7 @@ export function GroupsPage() {
                       })}
                     </ul>
                     {s.emps.length > 0 && (
-                      <div className="flex items-center gap-1.5 border-t border-slate-100 px-4 py-2.5 text-[11px] text-slate-500 dark:border-slate-800">
+                      <div className="flex items-center gap-1.5 border-t border-slate-100 px-4 py-2.5 text-xs text-slate-500 dark:border-slate-800">
                         <Users size={13} />
                         <span className="truncate">{s.emps.map((e) => `${e.firstName} ${e.lastName}`).join(', ')}</span>
                       </div>
@@ -213,9 +213,7 @@ function GroupFormModal({ open, group, onClose }: { open: boolean; group: Group 
 function DeleteGroupModal({ group, onClose }: { group: Group | null; onClose: () => void }) {
   const db = useDb((s) => s.db);
   const scope = useScope();
-  const remove = useDb((s) => s.remove);
-  const moveVehicle = useDb((s) => s.moveVehicle);
-  const upsert = useDb((s) => s.upsert);
+  const deleteGroup = useDb((s) => s.deleteGroup);
   const [target, setTarget] = useState('');
   useEffect(() => setTarget(''), [group?.id]);
   if (!group) return null;
@@ -223,9 +221,7 @@ function DeleteGroupModal({ group, onClose }: { group: Group | null; onClose: ()
   const targets = scope.groups.filter((g) => g.customerId === group.customerId && g.id !== group.id);
   const go = () => {
     if (vs.length && !target) return;
-    for (const v of vs) if (!moveVehicle(v.id, target)) return;
-    for (const e of db.employees.filter((x) => x.groupIds.includes(group.id))) upsert('employees', { ...e, groupIds: e.groupIds.filter((x) => x !== group.id) }, null);
-    if (remove('groups', group.id, 'groups.manage', `Obrisana grupa „${group.name}”`)) {
+    if (deleteGroup(group.id, target || null)) {
       toast.success('Grupa obrisana', vs.length ? `${vs.length} vozila premešteno u ${targets.find((t) => t.id === target)?.name}` : undefined);
       onClose();
     }
@@ -234,14 +230,14 @@ function DeleteGroupModal({ group, onClose }: { group: Group | null; onClose: ()
     <Modal open onClose={onClose} icon={Trash2} size="sm" title={`Obrisati grupu „${group.name}”?`} footer={<><Button variant="outline" onClick={onClose}>Otkaži</Button><Button variant="danger" disabled={vs.length > 0 && !target} onClick={go}>Obriši grupu</Button></>}>
       {vs.length ? (
         <div className="space-y-3">
-          <p className="text-sm text-slate-600 dark:text-slate-300">Grupa sadrži <b>{vs.length} vozila</b>. Izaberite grupu u koju će vozila biti premeštena.</p>
+          <p className="text-sm text-tertiary">Grupa sadrži <b>{vs.length} vozila</b>. Izaberite grupu u koju će vozila biti premeštena.</p>
           <Select value={target} onChange={(e) => setTarget(e.target.value)}>
             <option value="">— izaberite grupu —</option>
             {targets.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
           </Select>
         </div>
       ) : (
-        <p className="text-sm text-slate-600 dark:text-slate-300">Grupa je prazna i biće trajno obrisana.</p>
+        <p className="text-sm text-tertiary">Grupa je prazna i biće trajno obrisana.</p>
       )}
     </Modal>
   );

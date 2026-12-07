@@ -1,6 +1,81 @@
-@tailwind base;
-@tailwind components;
-@tailwind utilities;
+@import 'tailwindcss';
+@import './styles/theme.css';
+
+@plugin 'tailwindcss-react-aria-components';
+@plugin 'tailwindcss-animate';
+
+/* App uses `.dark` on <html>; Untitled UI tokens switch on `.dark-mode`. Both are set together. */
+@custom-variant dark (&:where(.dark, .dark *));
+@custom-variant label (& [data-label]);
+@custom-variant focus-input-within (&:has(input:focus));
+
+@utility scrollbar-hide {
+  &::-webkit-scrollbar { display: none; -webkit-appearance: none; }
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+@utility transition-inherit-all {
+  transition-property: inherit;
+  transition-duration: inherit;
+  transition-timing-function: inherit;
+}
+
+/* Untitled UI design tokens: the legacy slate / navy palettes resolve to the Untitled UI neutral (gray) scale,
+   and `brand-*` comes from the Untitled UI theme. */
+@theme inline {
+  --font-sans: var(--font-body);
+  --color-slate-50: var(--color-neutral-50);
+  --color-slate-100: var(--color-neutral-100);
+  --color-slate-200: var(--color-neutral-200);
+  --color-slate-300: var(--color-neutral-300);
+  --color-slate-400: var(--color-neutral-400);
+  --color-slate-500: var(--color-neutral-500);
+  --color-slate-600: var(--color-neutral-600);
+  --color-slate-700: var(--color-neutral-700);
+  --color-slate-800: var(--color-neutral-800);
+  --color-slate-900: var(--color-neutral-900);
+  --color-slate-950: var(--color-neutral-950);
+  --color-navy-50: var(--color-neutral-50);
+  --color-navy-100: var(--color-neutral-100);
+  --color-navy-200: var(--color-neutral-200);
+  --color-navy-300: var(--color-neutral-300);
+  --color-navy-400: var(--color-neutral-400);
+  --color-navy-500: var(--color-neutral-500);
+  --color-navy-600: var(--color-neutral-600);
+  --color-navy-700: var(--color-neutral-700);
+  --color-navy-800: var(--color-neutral-800);
+  --color-navy-900: var(--color-neutral-900);
+  --color-navy-950: var(--color-neutral-950);
+  --shadow-soft: var(--shadow-xs);
+  --shadow-panel: var(--shadow-lg);
+}
+
+@theme {
+  --animate-fade-in: fade-in 0.18s ease-out;
+  --animate-slide-in-right: slide-in-right 0.22s ease-out;
+  --animate-slide-in-left: slide-in-left 0.22s ease-out;
+  --animate-pop: pop 0.16s ease-out;
+  @keyframes fade-in { from { opacity: 0; } to { opacity: 1; } }
+  @keyframes slide-in-right { from { transform: translateX(24px); opacity: 0; } to { transform: translateX(0); opacity: 1; } }
+  @keyframes slide-in-left { from { transform: translateX(-24px); opacity: 0; } to { transform: translateX(0); opacity: 1; } }
+  @keyframes pop { from { transform: scale(0.96); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+}
+
+@layer base {
+  *, ::after, ::before, ::backdrop, ::file-selector-button {
+    border-color: var(--color-border-secondary, currentcolor);
+  }
+  html, body {
+    font-family: var(--font-body);
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    font-variant-ligatures: contextual;
+    font-kerning: normal;
+  }
+  input::-webkit-outer-spin-button, input::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+  input[type='number'] { -moz-appearance: textfield; }
+  .recharts-surface, .recharts-surface g, .recharts-surface path { outline: none; }
+}
 
 :root {
   color-scheme: light;
@@ -14,7 +89,7 @@ body,
   height: 100%;
 }
 body {
-  @apply bg-slate-100 font-sans text-slate-800 antialiased dark:bg-[#070d1c] dark:text-slate-200;
+  @apply bg-secondary font-sans text-secondary antialiased;
   font-feature-settings: 'cv11', 'ss01';
 }
 .no-scrollbar::-webkit-scrollbar {
@@ -28,7 +103,11 @@ body {
   height: 6px;
 }
 .thin-scroll::-webkit-scrollbar-thumb {
-  @apply rounded-full bg-slate-300 dark:bg-slate-700;
+  border-radius: 9999px;
+  background-color: var(--color-neutral-300);
+}
+html.dark .thin-scroll::-webkit-scrollbar-thumb {
+  background-color: var(--color-neutral-700);
 }
 input[type='date']::-webkit-calendar-picker-indicator,
 input[type='time']::-webkit-calendar-picker-indicator {
@@ -46,13 +125,13 @@ html.dark input[type='time']::-webkit-calendar-picker-indicator {
   @apply bg-slate-200 dark:bg-slate-900;
 }
 .leaflet-control-attribution {
-  @apply !bg-white/70 !text-[10px] dark:!bg-slate-900/70 dark:!text-slate-400;
+  @apply bg-white/70! text-[10px]! dark:bg-slate-900/70! dark:text-slate-400!;
 }
 .leaflet-control-attribution a {
-  @apply dark:!text-slate-300;
+  @apply dark:text-slate-300!;
 }
 .leaflet-popup-content-wrapper {
-  @apply rounded-2xl p-0 shadow-panel dark:bg-slate-900 dark:text-slate-100;
+  @apply rounded-2xl p-0 shadow-lg dark:bg-slate-900 dark:text-slate-100;
 }
 .leaflet-popup-content {
   margin: 0 !important;
@@ -62,7 +141,7 @@ html.dark input[type='time']::-webkit-calendar-picker-indicator {
   @apply dark:bg-slate-900;
 }
 .leaflet-popup-close-button {
-  @apply !right-2 !top-2 !text-slate-400;
+  @apply right-2! top-2! text-slate-400!;
 }
 .leaflet-tooltip {
   @apply rounded-md border-0 bg-navy-900/90 px-1.5 py-0.5 text-[11px] font-semibold text-white shadow-md;

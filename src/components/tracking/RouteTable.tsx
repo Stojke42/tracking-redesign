@@ -78,7 +78,7 @@ export function RouteTable({ routes, compact, pageSize, onOpen }: { routes: Enri
   const selectRoute = useUi((s) => s.selectRoute);
   const cols = useMemo<Column<EnrichedRoute>[]>(() => {
     const all: (Column<EnrichedRoute> & { compact?: boolean })[] = [
-      { key: 'vehicle', header: 'Vozilo', compact: true, render: (r) => <span className="font-semibold text-slate-900 dark:text-white">{lk.reg(r.vehicleId)}</span>, sortValue: (r) => lk.reg(r.vehicleId) },
+      { key: 'vehicle', header: 'Vozilo', compact: true, render: (r) => <span className="font-semibold text-primary">{lk.reg(r.vehicleId)}</span>, sortValue: (r) => lk.reg(r.vehicleId) },
       { key: 'driver', header: 'Vozač', render: (r) => lk.empName(r.driverId), sortValue: (r) => lk.empName(r.driverId) },
       {
         key: 'start',
@@ -87,7 +87,7 @@ export function RouteTable({ routes, compact, pageSize, onOpen }: { routes: Enri
         render: (r) => (
           <div>
             <div>{fmtDateTime(r.start)}</div>
-            {compact && <div className="max-w-[180px] truncate text-[11px] text-slate-400">{r.startAddress} → {r.endAddress}</div>}
+            {compact && <div className="max-w-[180px] truncate text-xs text-slate-400">{r.startAddress} → {r.endAddress}</div>}
           </div>
         ),
         sortValue: (r) => r.start,
@@ -145,7 +145,7 @@ export function AdvancedFilterPanel({ open, onClose, routesCount }: { open: bool
     <Field label={label}>
       <div className="relative">
         <Input type="number" inputSize="sm" min={0} value={f[k] as string} onChange={(e) => setF({ [k]: e.target.value } as Partial<RouteFilters>)} className="pr-12" />
-        <span className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 text-[11px] text-slate-400">{unit}</span>
+        <span className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 text-xs text-slate-400">{unit}</span>
       </div>
     </Field>
   );
@@ -277,7 +277,7 @@ export function AdvancedFilterPanel({ open, onClose, routesCount }: { open: bool
                 checked={f.eventTypes.includes(t)}
                 onChange={(v) => setF({ eventTypes: v ? [...f.eventTypes, t] : f.eventTypes.filter((x) => x !== t) })}
                 label={
-                  <span className="flex items-center gap-1.5 text-[13px]">
+                  <span className="flex items-center gap-1.5 text-sm">
                     <span className="h-2 w-2 rounded-full" style={{ background: EVENT_META[t].color }} />
                     {EVENT_META[t].label}
                   </span>
@@ -294,7 +294,7 @@ export function AdvancedFilterPanel({ open, onClose, routesCount }: { open: bool
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
   return (
     <div>
-      <div className="mb-2.5 text-[11px] font-semibold uppercase tracking-wider text-slate-400">{title}</div>
+      <div className="mb-2.5 text-xs font-semibold uppercase tracking-wider text-slate-400">{title}</div>
       {children}
     </div>
   );
@@ -333,7 +333,7 @@ export function ActiveFilterChips() {
   return (
     <div className="flex flex-wrap gap-1.5">
       {chips.map((c) => (
-        <span key={c.label} className="inline-flex max-w-full items-center gap-1 rounded-full bg-brand-50 py-0.5 pl-2.5 pr-1 text-[11px] font-medium text-brand-700 dark:bg-brand-500/15 dark:text-brand-200">
+        <span key={c.label} className="inline-flex max-w-full items-center gap-1 rounded-full bg-brand-50 py-0.5 pl-2.5 pr-1 text-xs font-medium text-brand-700 dark:bg-brand-500/15 dark:text-brand-200">
           <span className="truncate">{c.label}</span>
           <button onClick={c.clear} className="rounded-full p-0.5 hover:bg-brand-100 dark:hover:bg-brand-500/30">
             <X size={11} />

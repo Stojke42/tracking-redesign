@@ -67,12 +67,12 @@ function RulesView({ rules }: { rules: AlertRule[] }) {
                   <m.icon size={19} />
                 </div>
                 <div className="min-w-0 flex-1">
-                  <div className="font-semibold text-slate-900 dark:text-white">{r.name}</div>
+                  <div className="font-semibold text-primary">{r.name}</div>
                   <div className="text-xs text-slate-500">{m.label}</div>
                 </div>
                 <Switch checked={r.enabled} disabled={!canManage} onChange={(v) => upsert('alerts', { ...r, enabled: v }, 'alerts.manage', `Alarm „${r.name}” ${v ? 'uključen' : 'isključen'}`) && toast.success(v ? 'Alarm uključen' : 'Alarm isključen', r.name)} />
               </div>
-              <p className="mt-3 text-[13px] text-slate-600 dark:text-slate-300">{describe(r)}</p>
+              <p className="mt-3 text-sm text-tertiary">{describe(r)}</p>
               <div className="mt-3 flex flex-wrap gap-1">
                 <Badge tone={SEVERITY_TONE[r.severity]}>{SEVERITY_LABELS[r.severity]}</Badge>
                 {r.channels.map((c) => <Badge key={c} tone="blue" icon={c === 'email' ? Mail : MessageSquare}>{c.toUpperCase()}</Badge>)}
@@ -80,7 +80,7 @@ function RulesView({ rules }: { rules: AlertRule[] }) {
                 {r.vehicleIds.slice(0, 3).map((v) => <Badge key={v}>{lk.reg(v)}</Badge>)}
                 {r.vehicleIds.length > 3 && <Badge>+{r.vehicleIds.length - 3}</Badge>}
               </div>
-              <div className="mt-2 truncate text-[11px] text-slate-400">Primaoci: {r.recipients.join(', ')}</div>
+              <div className="mt-2 truncate text-xs text-slate-400">Primaoci: {r.recipients.join(', ')}</div>
               <div className="mt-auto flex gap-1.5 pt-4">
                 <Button size="xs" variant="outline" icon={Send} onClick={() => test(r)}>Testiraj</Button>
                 {canManage && <Button size="xs" variant="ghost" icon={Pencil} onClick={() => setEdit(r)}>Izmeni</Button>}
@@ -163,14 +163,14 @@ function AlertRuleBuilder({ open, rule, onClose }: { open: boolean; rule: AlertR
     <Modal open={open} onClose={onClose} icon={BellRing} size="xl" title={rule ? 'Izmena pravila alarma' : 'Novo pravilo alarma'} footer={<><Button variant="outline" onClick={onClose}>Otkaži</Button><Button variant="primary" onClick={save}>Sačuvaj pravilo</Button></>}>
       <div className="grid gap-5 lg:grid-cols-[260px_1fr]">
         <div>
-          <div className="mb-2 text-xs font-medium text-slate-600 dark:text-slate-300">Kategorija alarma</div>
+          <div className="mb-2 text-xs font-medium text-tertiary">Kategorija alarma</div>
           <div className="space-y-1">
             {(Object.keys(ALERT_CATEGORY_META) as AlertCategory[]).map((c) => {
               const m = ALERT_CATEGORY_META[c];
               return (
-                <button key={c} onClick={() => setCategory(c)} className={cn('flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-left transition', f.category === c ? 'bg-brand-50 ring-1 ring-brand-300 dark:bg-brand-500/10 dark:ring-brand-500/40' : 'hover:bg-slate-50 dark:hover:bg-slate-800')}>
+                <button key={c} onClick={() => setCategory(c)} className={cn('flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-left transition', f.category === c ? 'bg-brand-50 ring-1 ring-brand-300 dark:bg-brand-500/10 dark:ring-brand-500/40' : 'hover:bg-primary_hover')}>
                   <m.icon size={16} className={f.category === c ? 'text-brand-600' : 'text-slate-400'} />
-                  <div className="min-w-0"><div className="text-[13px] font-medium">{m.label}</div><div className="truncate text-[10px] text-slate-400">{m.description}</div></div>
+                  <div className="min-w-0"><div className="text-sm font-medium">{m.label}</div><div className="truncate text-xs text-slate-400">{m.description}</div></div>
                 </button>
               );
             })}
@@ -183,7 +183,7 @@ function AlertRuleBuilder({ open, rule, onClose }: { open: boolean; rule: AlertR
             <Field label="Status"><div className="flex h-9 items-center"><Switch checked={f.enabled} onChange={(v) => set('enabled', v)} label={f.enabled ? 'Uključen' : 'Isključen'} /></div></Field>
           </div>
           <div className="rounded-xl border border-slate-200/80 p-4 dark:border-slate-800">
-            <div className="mb-3 text-[11px] font-semibold uppercase tracking-wider text-slate-400">Uslov – {ALERT_CATEGORY_META[f.category].label}</div>
+            <div className="mb-3 text-xs font-semibold uppercase tracking-wider text-slate-400">Uslov – {ALERT_CATEGORY_META[f.category].label}</div>
             {f.category === 'speeding' && (
               <div className="grid grid-cols-3 gap-3">
                 <Field label="Način" className="col-span-3"><Segmented value={f.thresholdMode} onChange={(v) => setF({ ...f, thresholdMode: v, threshold: v === 'percent' ? 20 : 130 })} options={[{ id: 'absolute', label: 'Apsolutna brzina' }, { id: 'percent', label: '% iznad ograničenja' }]} /></Field>
@@ -242,7 +242,7 @@ function HistoryView({ rows }: { rows: NotificationRecord[] }) {
   const cols: Column<NotificationRecord>[] = [
     { key: 't', header: 'Vreme', render: (n) => fmtDateTime(n.timestamp), sortValue: (n) => n.timestamp },
     { key: 'v', header: 'Vozilo', render: (n) => (n.vehicleId ? <b className="font-semibold">{lk.reg(n.vehicleId)}</b> : '—'), sortValue: (n) => lk.reg(n.vehicleId) },
-    { key: 'title', header: 'Tip alarma', render: (n) => <div className="max-w-[320px]"><div className={cn('truncate', !n.read && 'font-semibold')}>{n.title}</div><div className="truncate text-[11px] text-slate-400">{n.message}</div></div>, sortValue: (n) => n.category },
+    { key: 'title', header: 'Tip alarma', render: (n) => <div className="max-w-[320px]"><div className={cn('truncate', !n.read && 'font-semibold')}>{n.title}</div><div className="truncate text-xs text-slate-400">{n.message}</div></div>, sortValue: (n) => n.category },
     { key: 'sev', header: 'Ozbiljnost', render: (n) => <Badge tone={SEVERITY_TONE[n.severity]}>{SEVERITY_LABELS[n.severity]}</Badge>, sortValue: (n) => n.severity },
     { key: 'st', header: 'Status', render: (n) => <Badge tone={n.status === 'delivered' ? 'green' : n.status === 'failed' ? 'red' : 'amber'} dot>{n.status === 'delivered' ? 'Isporučeno' : n.status === 'failed' ? 'Neuspešno' : 'Na čekanju'}</Badge>, sortValue: (n) => n.status },
     { key: 'rec', header: 'Primaoci', render: (n) => <span className="block max-w-[200px] truncate text-xs">{n.recipients.join(', ') || '—'}</span>, hideOnMobile: true },
@@ -259,8 +259,8 @@ function HistoryView({ rows }: { rows: NotificationRecord[] }) {
       dense
       toolbar={
         <>
-          <Select inputSize="sm" value={type} onChange={(e) => setType(e.target.value)} className="!w-40"><option value="">Svi tipovi</option><option value="alert">Alarmi</option><option value="report">Izveštaji</option><option value="maintenance">Održavanje</option></Select>
-          <Select inputSize="sm" value={channel} onChange={(e) => setChannel(e.target.value)} className="!w-32"><option value="">Svi kanali</option><option value="email">Email</option><option value="sms">SMS</option></Select>
+          <Select inputSize="sm" value={type} onChange={(e) => setType(e.target.value)} className="w-40!"><option value="">Svi tipovi</option><option value="alert">Alarmi</option><option value="report">Izveštaji</option><option value="maintenance">Održavanje</option></Select>
+          <Select inputSize="sm" value={channel} onChange={(e) => setChannel(e.target.value)} className="w-32!"><option value="">Svi kanali</option><option value="email">Email</option><option value="sms">SMS</option></Select>
         </>
       }
     />

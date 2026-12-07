@@ -21,7 +21,7 @@ export function GeofencesPage() {
   const scope = useScope();
   const lk = useLookups();
   const positions = useLive((s) => s.positions);
-  const remove = useDb((s) => s.remove);
+  const deleteGeofence = useDb((s) => s.deleteGeofence);
   const [q, setQ] = useState('');
   const [type, setType] = useState<'' | GeofenceType>('');
   const [selId, setSelId] = useState<string | null>(null);
@@ -38,14 +38,14 @@ export function GeofencesPage() {
         <div className="border-b border-slate-100 p-4 dark:border-slate-800">
           <div className="mb-3 flex items-center justify-between">
             <div>
-              <h1 className="text-base font-semibold text-slate-900 dark:text-white">Specijalne lokacije</h1>
-              <p className="text-[11px] text-slate-400">{scope.geofences.length} geozona · poligoni na mapi</p>
+              <h1 className="text-base font-semibold text-primary">Specijalne lokacije</h1>
+              <p className="text-xs text-slate-400">{scope.geofences.length} geozona · poligoni na mapi</p>
             </div>
             {canManage && <Button size="sm" variant="primary" icon={Plus} onClick={() => setEdit('new')}>Nova</Button>}
           </div>
           <div className="flex gap-2">
             <Input icon={Search} inputSize="sm" placeholder="Naziv ili adresa…" value={q} onChange={(e) => setQ(e.target.value)} />
-            <Select inputSize="sm" value={type} onChange={(e) => setType(e.target.value as GeofenceType | '')} className="!w-36">
+            <Select inputSize="sm" value={type} onChange={(e) => setType(e.target.value as GeofenceType | '')} className="w-36!">
               <option value="">Svi tipovi</option>
               {GEOFENCE_TYPES.filter((t) => t !== 'private' || scope.can('privateLocations.view')).map((t) => <option key={t} value={t}>{GEOFENCE_META[t].label}</option>)}
             </Select>
@@ -57,11 +57,11 @@ export function GeofencesPage() {
             const n = inside(g).length;
             return (
               <li key={g.id}>
-                <button onClick={() => setSelId(g.id === selId ? null : g.id)} className={cn('flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left transition', selId === g.id ? 'bg-brand-50 ring-1 ring-brand-200 dark:bg-brand-500/10 dark:ring-brand-500/30' : 'hover:bg-slate-50 dark:hover:bg-slate-800/60')}>
+                <button onClick={() => setSelId(g.id === selId ? null : g.id)} className={cn('flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left transition', selId === g.id ? 'bg-brand-50 ring-1 ring-brand-200 dark:bg-brand-500/10 dark:ring-brand-500/30' : 'hover:bg-primary_hover/60')}>
                   <span className="h-8 w-8 shrink-0 rounded-lg border-2" style={{ borderColor: GEOFENCE_META[g.type].color, background: `${GEOFENCE_META[g.type].color}22` }} />
                   <div className="min-w-0 flex-1">
-                    <div className="truncate text-[13px] font-semibold text-slate-800 dark:text-slate-100">{g.name}</div>
-                    <div className="truncate text-[11px] text-slate-500">{GEOFENCE_META[g.type].label} · {g.address}</div>
+                    <div className="truncate text-sm font-semibold text-primary">{g.name}</div>
+                    <div className="truncate text-xs text-slate-500">{GEOFENCE_META[g.type].label} · {g.address}</div>
                   </div>
                   {n > 0 && <Badge tone="green" icon={Truck}>{n}</Badge>}
                 </button>
@@ -83,8 +83,8 @@ export function GeofencesPage() {
             onClose={() => setSelId(null)}
             onEdit={() => setEdit(sel)}
             onDelete={async () => {
-              if (await confirmDialog({ title: `Obrisati „${sel.name}”?`, description: 'Lokacija će biti uklonjena sa mape, iz filtera i iz automatske klasifikacije vožnji.', confirmLabel: 'Obriši lokaciju' })) {
-                if (remove('geofences', sel.id, 'geofences.manage', `Obrisana specijalna lokacija „${sel.name}”`)) {
+              if (await confirmDialog({ title: `Obrisati „${sel.name}”?`, description: 'Lokacija će biti uklonjena sa mape, iz filtera i iz automatske klasifikacije vožnji. Alarmi vezani za ovu zonu biće isključeni.', confirmLabel: 'Obriši lokaciju' })) {
+                if (deleteGeofence(sel.id)) {
                   toast.success('Lokacija obrisana');
                   setSelId(null);
                 }
@@ -136,25 +136,25 @@ function GeofenceDetailCard({ g, insideNow, onClose, onEdit, onDelete, empName, 
   };
   const cls = geoClassOf(g.type);
   return (
-    <div className="absolute bottom-3 left-3 right-3 z-[600] max-h-[70%] animate-pop overflow-y-auto rounded-2xl border border-slate-200/80 bg-white shadow-panel dark:border-slate-700 dark:bg-slate-900 md:bottom-auto md:left-auto md:right-16 md:top-3 md:w-[380px]">
+    <div className="absolute bottom-3 left-3 right-3 z-600 max-h-[70%] animate-pop overflow-y-auto rounded-xl border border-slate-200/80 bg-white shadow-lg dark:border-slate-700 dark:bg-slate-900 md:bottom-auto md:left-auto md:right-16 md:top-3 md:w-[380px]">
       <div className="flex items-start gap-3 border-b border-slate-100 p-4 dark:border-slate-800">
         <span className="mt-0.5 h-9 w-9 shrink-0 rounded-lg border-2" style={{ borderColor: GEOFENCE_META[g.type].color, background: `${GEOFENCE_META[g.type].color}22` }} />
         <div className="min-w-0 flex-1">
-          <div className="font-semibold text-slate-900 dark:text-white">{g.name}</div>
+          <div className="font-semibold text-primary">{g.name}</div>
           <div className="text-xs text-slate-500">{g.address}</div>
           <div className="mt-1.5 flex flex-wrap gap-1">
             <Badge tone="blue">{GEOFENCE_META[g.type].label}</Badge>
             {cls && <Badge tone={cls === 'private' ? 'violet' : 'green'}>Klasifikacija: {cls === 'private' ? 'privatna' : 'poslovna'}</Badge>}
           </div>
         </div>
-        <Button size="icon-sm" variant="ghost" icon={X} onClick={onClose} />
+        <Button size="icon-sm" variant="ghost" icon={X} onClick={onClose} aria-label="Zatvori" />
       </div>
       <div className="space-y-4 p-4">
         <div className="grid grid-cols-3 gap-2 text-center">
           {[['Prolazi kroz', stats.through, 'through'], ['Počinje u', stats.start, 'start'], ['Završava u', stats.end, 'end']].map(([l, n, m]) => (
             <button key={l as string} onClick={() => openReport(m as 'through')} className="rounded-xl bg-slate-50 p-2 hover:bg-brand-50 dark:bg-slate-800/60 dark:hover:bg-brand-500/10" title="Otvori u izveštaju">
-              <div className="text-lg font-semibold text-slate-900 dark:text-white">{n as number}</div>
-              <div className="text-[10px] text-slate-500">{l as string}</div>
+              <div className="text-lg font-semibold text-primary">{n as number}</div>
+              <div className="text-xs text-slate-500">{l as string}</div>
             </button>
           ))}
         </div>
@@ -162,13 +162,13 @@ function GeofenceDetailCard({ g, insideNow, onClose, onEdit, onDelete, empName, 
           Površina {area < 1 ? `${fmtNum(area * 1e6, 0)} m²` : `${fmtNum(area, 2)} km²`} · {g.polygon.length} tačaka
           {g.employeeId && <> · Zaposleni: <b>{empName(g.employeeId)}</b></>}
         </div>
-        {g.description && <p className="text-[13px] text-slate-600 dark:text-slate-300">{g.description}</p>}
+        {g.description && <p className="text-sm text-tertiary">{g.description}</p>}
         <div>
-          <div className="mb-1.5 text-[11px] font-semibold uppercase tracking-wider text-slate-400">Trenutno u zoni ({insideNow.length})</div>
+          <div className="mb-1.5 text-xs font-semibold uppercase tracking-wider text-slate-400">Trenutno u zoni ({insideNow.length})</div>
           <div className="flex flex-wrap gap-1">{insideNow.length ? insideNow.map((v) => <Badge key={v.id} tone="green">{v.registration}</Badge>) : <span className="text-xs text-slate-400">Nema vozila u zoni</span>}</div>
         </div>
         <div>
-          <div className="mb-1.5 text-[11px] font-semibold uppercase tracking-wider text-slate-400">Ulasci i izlasci</div>
+          <div className="mb-1.5 text-xs font-semibold uppercase tracking-wider text-slate-400">Ulasci i izlasci</div>
           <ul className="max-h-40 space-y-1 overflow-y-auto">
             {stats.transitions.slice(0, 20).map((t, i) => (
               <li key={i} className="flex items-center gap-2 text-xs">
@@ -233,7 +233,7 @@ export function GeofenceFormModal({ open, geofence, onClose, onSaved, presetEmpl
             </Select>
           </Field>
           <div className="flex flex-wrap gap-1">
-            {GEOFENCE_TYPES.map((t) => <span key={t} className="inline-flex items-center gap-1 text-[10px] text-slate-500"><span className="h-2 w-2 rounded-full" style={{ background: GEOFENCE_META[t].color }} />{GEOFENCE_META[t].label}</span>)}
+            {GEOFENCE_TYPES.map((t) => <span key={t} className="inline-flex items-center gap-1 text-xs text-slate-500"><span className="h-2 w-2 rounded-full" style={{ background: GEOFENCE_META[t].color }} />{GEOFENCE_META[t].label}</span>)}
           </div>
           {scope.customers.length > 1 && (
             <Field label="Klijent">

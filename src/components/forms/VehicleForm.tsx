@@ -98,7 +98,7 @@ export function VehicleFormModal({ open, onClose, vehicle, defaultGroupId, onSav
             {drivers.map((d) => <option key={d.id} value={d.id}>{d.firstName} {d.lastName}</option>)}
           </Select>
         </Field>
-        <Field label="Registracija važi do"><Input type="date" value={f.registrationExpiry.slice(0, 10)} onChange={(e) => set('registrationExpiry', new Date(e.target.value).toISOString())} /></Field>
+        <Field label="Registracija važi do"><Input type="date" value={f.registrationExpiry.slice(0, 10)} onChange={(e) => e.target.value && set('registrationExpiry', new Date(e.target.value).toISOString())} /></Field>
         <Field label="Status">
           <Select value={f.status} onChange={(e) => set('status', e.target.value as Vehicle['status'])}><option value="active">Aktivno</option><option value="inactive">Neaktivno (van upotrebe)</option></Select>
         </Field>

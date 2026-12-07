@@ -137,9 +137,9 @@ function MapControls({
   const layer = useEffectiveLayer();
   const setLayer = useSession((s) => s.setMapLayer);
   const flip = (k: keyof typeof t) => setUi({ mapToggles: { ...t, [k]: !t[k] } });
-  const group = 'flex flex-col divide-y divide-slate-100 rounded-xl border border-slate-200/80 bg-white/95 shadow-panel backdrop-blur dark:divide-slate-800 dark:border-slate-700 dark:bg-slate-900/95';
+  const group = 'flex flex-col divide-y divide-slate-100 rounded-xl border border-slate-200/80 bg-white/95 shadow-lg backdrop-blur-sm dark:divide-slate-800 dark:border-slate-700 dark:bg-slate-900/95';
   return (
-    <div className="absolute right-3 top-3 z-[500] flex flex-col gap-2">
+    <div className="absolute right-3 top-3 z-500 flex flex-col gap-2">
       <div className={group}>
         <CtrlBtn icon={Plus} title="Uvećaj" onClick={() => map.zoomIn()} />
         <CtrlBtn icon={Minus} title="Umanji" onClick={() => map.zoomOut()} />
@@ -154,7 +154,7 @@ function MapControls({
         >
           {(close) => (
             <div>
-              <div className="px-2.5 pb-1 pt-1 text-[10px] font-semibold uppercase tracking-wider text-slate-400">Podloga mape</div>
+              <div className="px-2.5 pb-1 pt-1 text-xs font-semibold uppercase tracking-wider text-slate-400">Podloga mape</div>
               {(Object.keys(TILE_LAYERS) as MapLayerKey[]).map((k) => (
                 <MenuItem key={k} active={layer === k} onClick={() => (setLayer(k), close())}>
                   {TILE_LAYERS[k].label}
@@ -365,26 +365,26 @@ export function EventPopup({ e }: { e: DrivingEvent }) {
           <m.icon size={15} />
         </div>
         <div>
-          <div className="text-[13px] font-semibold text-slate-900 dark:text-white">{m.label}</div>
-          <div className="text-[11px] text-slate-500">{fmtDateTime(e.timestamp)}</div>
+          <div className="text-sm font-semibold text-primary">{m.label}</div>
+          <div className="text-xs text-slate-500">{fmtDateTime(e.timestamp)}</div>
         </div>
       </div>
-      <p className="mt-2.5 text-xs leading-relaxed text-slate-600 dark:text-slate-300">{e.description}</p>
+      <p className="mt-2.5 text-xs leading-relaxed text-tertiary">{e.description}</p>
       <div className="mt-2.5 grid grid-cols-3 gap-2 rounded-lg bg-slate-50 p-2 text-center dark:bg-slate-800">
         <div>
-          <div className="text-[9px] uppercase text-slate-400">Vrednost</div>
+          <div className="text-xs uppercase text-slate-400">Vrednost</div>
           <div className="text-xs font-semibold">{e.unit ? `${fmtNum(e.value, e.unit === 'g' ? 2 : e.unit === 'L' ? 1 : 0)} ${e.unit}` : '—'}</div>
         </div>
         <div>
-          <div className="text-[9px] uppercase text-slate-400">Prag</div>
+          <div className="text-xs uppercase text-slate-400">Prag</div>
           <div className="text-xs font-semibold">{e.threshold ? `${fmtNum(e.threshold, e.unit === 'g' ? 2 : 0)} ${e.unit}` : '—'}</div>
         </div>
         <div>
-          <div className="text-[9px] uppercase text-slate-400">Ozbiljnost</div>
+          <div className="text-xs uppercase text-slate-400">Ozbiljnost</div>
           <div className="text-xs font-semibold">{SEVERITY_LABELS[e.severity]}</div>
         </div>
       </div>
-      <div className="mt-2 font-mono text-[10px] text-slate-400">
+      <div className="mt-2 font-mono text-xs text-slate-400">
         GPS {e.lat.toFixed(5)}, {e.lng.toFixed(5)}
       </div>
     </div>

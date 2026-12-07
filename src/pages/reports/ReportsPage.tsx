@@ -37,11 +37,11 @@ export function ReportsPage() {
       <div className="border-b border-slate-200/80 bg-white px-4 pt-4 dark:border-slate-800 dark:bg-slate-900 sm:px-6">
         <div className="flex flex-col gap-3 lg:flex-row lg:items-center">
           <div className="flex items-center gap-3">
-            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-gradient-to-br from-navy-700 to-navy-900 text-white">
+            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-linear-to-br from-navy-700 to-navy-900 text-white">
               <FileBarChart size={19} />
             </div>
             <div>
-              <h1 className="text-lg font-semibold text-slate-900 dark:text-white">Izveštaji</h1>
+              <h1 className="text-lg font-semibold text-primary">Izveštaji</h1>
               <p className="text-xs text-slate-500">Istorija kretanja, događaji, gorivo i pretraga lokacija</p>
             </div>
           </div>
@@ -77,18 +77,18 @@ export function ReportsPage() {
             </>
           )}
         </div>
-        <div className="relative h-[420px] border-t border-slate-200/80 dark:border-slate-800 lg:h-auto lg:w-[42%] lg:border-l lg:border-t-0">
+        <div className="relative h-[420px] border-t border-secondary lg:h-auto lg:w-[42%] lg:border-l lg:border-t-0">
           <FleetMap
             toggles={['geofences', 'events', 'labels']}
             onFit={() => ui.fit()}
             overlay={
               <>
-                <div className="pointer-events-none absolute left-3 top-3 z-[500] rounded-xl bg-white/95 px-3 py-1.5 text-[11px] font-medium text-slate-600 shadow-panel dark:bg-slate-900/95 dark:text-slate-300">
+                <div className="pointer-events-none absolute left-3 top-3 z-500 rounded-xl bg-white/95 px-3 py-1.5 text-xs font-medium text-slate-600 shadow-lg dark:bg-slate-900/95 dark:text-slate-300">
                   <MapIcon size={12} className="mr-1 inline" />
                   {route ? `Ruta ${lk.reg(route.vehicleId)}` : ghostIds.length ? `${ghostIds.length} ruta na mapi` : 'Izaberite rutu iz tabele'}
                 </div>
                 {route && (
-                  <div className="pointer-events-none absolute inset-x-3 bottom-5 z-[500] flex justify-center">
+                  <div className="pointer-events-none absolute inset-x-3 bottom-5 z-500 flex justify-center">
                     <RoutePlaybackBar route={route} />
                   </div>
                 )}

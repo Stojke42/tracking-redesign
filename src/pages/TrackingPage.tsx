@@ -27,13 +27,15 @@ export function TrackingPage() {
   const shown = selectedIds.length ? trackable.filter((v) => selectedIds.includes(v.id)) : trackable;
   const panelOpen = selectedIds.length > 0 && ui.reportPanelOpen;
 
+  // Live positions arrive just after the first render; the map must fit once they exist, not only when the selection changes.
+  const hasPositions = Object.keys(positions).length > 0;
   const fitPoints = useMemo<LatLng[]>(() => {
     if (route) return (ROUTE_POINTS[route.id] ?? []).map((p) => [p[1], p[2]] as LatLng);
     if (ui.highlightRouteIds.length) return ui.highlightRouteIds.flatMap((id) => (ROUTE_POINTS[id] ?? []).filter((_, i) => i % 4 === 0).map((p) => [p[1], p[2]] as LatLng));
     if (ui.highlightPoint) return [[ui.highlightPoint.lat, ui.highlightPoint.lng]];
     return shown.map((v) => positions[v.id]).filter(Boolean).filter((l) => l.state !== 'nogps').map((l) => [l.lat, l.lng] as LatLng);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [route?.id, ui.highlightRouteIds, ui.highlightPoint, shown.length, ui.fitNonce, selectedIds.join(',')]);
+  }, [route?.id, ui.highlightRouteIds, ui.highlightPoint, shown.length, ui.fitNonce, selectedIds.join(','), hasPositions]);
 
   const counts = useMemo(() => {
     const c = { moving: 0, parked: 0, offline: 0, nogps: 0 };
@@ -48,21 +50,21 @@ export function TrackingPage() {
   }, [scope.vehicles, positions]);
 
   const focus = ui.focusVehicleId ? positions[ui.focusVehicleId] : null;
-  const fitKey = `${route?.id ?? ''}|${ui.highlightRouteIds.join(',')}|${ui.highlightPoint?.lat ?? ''}|${ui.fitNonce}|${selectedIds.length ? selectedIds.join(',') : 'all'}`;
+  const fitKey = `${route?.id ?? ''}|${ui.highlightRouteIds.join(',')}|${ui.highlightPoint?.lat ?? ''}|${ui.fitNonce}|${selectedIds.length ? selectedIds.join(',') : 'all'}|${hasPositions}`;
 
   return (
     <div className="relative flex h-full">
       {/* -------- vehicle panel (desktop) */}
       <aside
         className={cn(
-          'z-[600] hidden w-[316px] shrink-0 flex-col border-r border-slate-200/80 bg-white transition-all dark:border-slate-800 dark:bg-slate-900 md:flex',
-          !ui.vehiclePanelOpen && '!hidden',
+          'z-600 hidden w-[316px] shrink-0 flex-col border-r border-slate-200/80 bg-white transition-all dark:border-slate-800 dark:bg-slate-900 md:flex',
+          !ui.vehiclePanelOpen && 'hidden!',
         )}
       >
         <div className="flex items-center justify-between border-b border-slate-100 px-4 py-3 dark:border-slate-800">
           <div>
-            <h2 className="text-sm font-semibold text-slate-900 dark:text-white">Sva vozila</h2>
-            <p className="text-[11px] text-slate-400">{scope.vehicles.length} vozila u vašem opsegu</p>
+            <h2 className="text-sm font-semibold text-primary">Sva vozila</h2>
+            <p className="text-xs text-slate-400">{scope.vehicles.length} vozila u vašem opsegu</p>
           </div>
           <Button size="icon-sm" variant="ghost" icon={PanelLeftClose} onClick={() => ui.set({ vehiclePanelOpen: false })} title="Sakrij panel" />
         </div>
@@ -71,13 +73,13 @@ export function TrackingPage() {
 
       {/* -------- mobile bottom sheet */}
       {ui.mobileVehicleSheet && ui.vehiclePanelOpen && (
-        <div className="fixed inset-x-0 bottom-0 z-[800] flex h-[62vh] flex-col rounded-t-3xl border-t border-slate-200 bg-white shadow-2xl dark:border-slate-800 dark:bg-slate-900 md:hidden">
+        <div className="fixed inset-x-0 bottom-0 z-800 flex h-[62vh] flex-col rounded-t-3xl border-t border-slate-200 bg-white shadow-2xl dark:border-slate-800 dark:bg-slate-900 md:hidden">
           <div className="flex items-center justify-between px-4 pb-1 pt-2">
             <div className="mx-auto h-1.5 w-10 rounded-full bg-slate-200 dark:bg-slate-700" />
           </div>
           <div className="flex items-center justify-between px-4 pb-2">
             <h2 className="text-sm font-semibold">Sva vozila</h2>
-            <Button size="icon-sm" variant="ghost" icon={X} onClick={() => ui.set({ mobileVehicleSheet: false })} />
+            <Button size="icon-sm" variant="ghost" icon={X} onClick={() => ui.set({ mobileVehicleSheet: false })} aria-label="Zatvori listu vozila" />
           </div>
           <VehicleTree onFocus={(v) => ui.set({ focusVehicleId: v.id, popupVehicleId: v.id, mobileVehicleSheet: false })} />
         </div>
@@ -90,19 +92,20 @@ export function TrackingPage() {
           onCenter={ui.focusVehicleId ? () => ui.set({ focusVehicleId: ui.focusVehicleId, fitNonce: ui.fitNonce }) : undefined}
           overlay={
             <>
-              <div className="pointer-events-none absolute left-3 right-16 top-3 z-[500] flex flex-wrap items-start gap-2">
+              <div className="pointer-events-none absolute left-3 right-16 top-3 z-500 flex flex-wrap items-start gap-2">
                 {!ui.vehiclePanelOpen && (
-                  <Button size="sm" variant="outline" icon={Car} className="pointer-events-auto shadow-panel" onClick={() => ui.set({ vehiclePanelOpen: true, mobileVehicleSheet: true })}>
+                  <Button size="sm" variant="outline" icon={Car} className="pointer-events-auto shadow-lg" onClick={() => ui.set({ vehiclePanelOpen: true, mobileVehicleSheet: true })}>
                     Sva vozila
                   </Button>
                 )}
                 <button
                   onClick={() => ui.set({ vehiclePanelOpen: true, mobileVehicleSheet: true })}
-                  className="pointer-events-auto flex items-center gap-1 rounded-xl border border-slate-200/80 bg-white/95 p-1 shadow-panel backdrop-blur dark:border-slate-700 dark:bg-slate-900/95 md:hidden"
+                  aria-label="Prikaži listu vozila"
+                  className="pointer-events-auto flex items-center gap-1 rounded-xl border border-slate-200/80 bg-white/95 p-1 shadow-lg backdrop-blur-sm dark:border-slate-700 dark:bg-slate-900/95 md:hidden"
                 >
                   <Car size={15} className="mx-1.5 text-slate-500" />
                 </button>
-                <div className="pointer-events-auto flex items-center gap-0.5 rounded-xl border border-slate-200/80 bg-white/95 p-1 shadow-panel backdrop-blur dark:border-slate-700 dark:bg-slate-900/95">
+                <div className="pointer-events-auto flex items-center gap-0.5 rounded-xl border border-slate-200/80 bg-white/95 p-1 shadow-lg backdrop-blur-sm dark:border-slate-700 dark:bg-slate-900/95">
                   {(
                     [
                       ['moving', counts.moving],
@@ -113,38 +116,31 @@ export function TrackingPage() {
                   ).map(([k, n]) => (
                     <div key={k} className="flex items-center gap-1.5 rounded-lg px-2 py-1" title={VEHICLE_STATE_META[k].label}>
                       <span className="h-2 w-2 rounded-full" style={{ background: VEHICLE_STATE_META[k].color }} />
-                      <span className="text-[13px] font-semibold tabular-nums text-slate-800 dark:text-slate-100">{n}</span>
-                      <span className="hidden text-[11px] text-slate-500 xl:inline">{VEHICLE_STATE_META[k].label}</span>
+                      <span className="text-sm font-semibold tabular-nums text-primary">{n}</span>
+                      <span className="hidden text-xs text-slate-500 xl:inline">{VEHICLE_STATE_META[k].label}</span>
                     </div>
                   ))}
                 </div>
-                <div className="pointer-events-auto hidden items-center gap-1.5 rounded-xl border border-emerald-200 bg-emerald-50/95 px-2.5 py-1.5 text-[11px] font-semibold text-emerald-700 shadow-panel dark:border-emerald-500/30 dark:bg-emerald-950/80 dark:text-emerald-300 sm:flex">
-                  <span className="relative flex h-2 w-2">
-                    <span className="pulse-ring absolute inline-flex h-full w-full rounded-full bg-emerald-500" />
-                    <span className="relative inline-flex h-2 w-2 rounded-full bg-emerald-500" />
-                  </span>
-                  Uživo · praćenje u realnom vremenu
-                </div>
                 {selectedIds.length === 0 && (
-                  <div className="pointer-events-auto hidden rounded-xl bg-navy-900/85 px-3 py-1.5 text-[11px] font-medium text-white shadow-panel lg:block">
+                  <div className="pointer-events-auto hidden rounded-xl bg-navy-900/85 px-3 py-1.5 text-xs font-medium text-white shadow-lg lg:block">
                     Prikazana su sva vozila · izaberite vozila ili grupu za istoriju kretanja
                   </div>
                 )}
                 {(ui.highlightRouteIds.length > 0 || ui.highlightPoint) && (
-                  <Button size="xs" variant="outline" icon={X} className="pointer-events-auto shadow-panel" onClick={() => ui.set({ highlightRouteIds: [], highlightPoint: null })}>
+                  <Button size="xs" variant="outline" icon={X} className="pointer-events-auto shadow-lg" onClick={() => ui.set({ highlightRouteIds: [], highlightPoint: null })}>
                     Ukloni označavanje
                   </Button>
                 )}
               </div>
               {route && (
-                <div className="pointer-events-none absolute inset-x-3 bottom-6 z-[500] flex justify-center">
+                <div className="pointer-events-none absolute inset-x-3 bottom-6 z-500 flex justify-center">
                   <RoutePlaybackBar route={route} />
                 </div>
               )}
               {selectedIds.length > 0 && !ui.reportPanelOpen && (
                 <button
                   onClick={() => ui.set({ reportPanelOpen: true })}
-                  className="absolute right-14 top-1/2 z-[500] flex -translate-y-1/2 items-center gap-1 rounded-l-xl rounded-r-md bg-navy-800 px-2 py-3 text-xs font-medium text-white shadow-panel"
+                  className="absolute right-14 top-1/2 z-500 flex -translate-y-1/2 items-center gap-1 rounded-l-xl rounded-r-md bg-navy-800 px-2 py-3 text-xs font-medium text-white shadow-lg"
                 >
                   <ChevronLeft size={15} /> Rute
                 </button>
@@ -184,11 +180,11 @@ export function TrackingPage() {
 
       {/* -------- contextual route / report panel */}
       {panelOpen && (
-        <aside className="fixed inset-0 z-[850] flex w-full animate-slide-in-right flex-col border-l border-slate-200/80 bg-white dark:border-slate-800 dark:bg-slate-900 md:static md:z-[600] md:w-[440px] md:shrink-0 xl:w-[500px]">
+        <aside className="fixed inset-0 z-850 flex w-full animate-slide-in-right flex-col border-l border-slate-200/80 bg-white dark:border-slate-800 dark:bg-slate-900 md:static md:z-600 md:w-[440px] md:shrink-0 xl:w-[500px]">
           <div className="flex items-center gap-2 border-b border-slate-100 px-4 py-3 dark:border-slate-800">
             <div className="min-w-0 flex-1">
-              <h2 className="text-sm font-semibold text-slate-900 dark:text-white">Istorija kretanja i izveštaji</h2>
-              <p className="truncate text-[11px] text-slate-400">
+              <h2 className="text-sm font-semibold text-primary">Istorija kretanja i izveštaji</h2>
+              <p className="truncate text-xs text-slate-400">
                 {selectedIds.length} izabrano: {selectedIds.slice(0, 4).map((id) => lk.reg(id)).join(', ')}
                 {selectedIds.length > 4 && ` +${selectedIds.length - 4}`}
               </p>

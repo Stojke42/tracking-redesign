@@ -19,7 +19,7 @@ export function VehicleStatusBadge({ live, compact }: { live?: VehicleLive; comp
   if (state === 'parked' && live?.parkedSince && !compact) text = `Parkirano · ${fmtDuration((Date.now() - live.parkedSince) / 60000)}`;
   if (state === 'parked' && compact) text = 'Parkirano';
   return (
-    <span className={cn('inline-flex items-center gap-1.5 text-[11px] font-medium', state === 'moving' ? 'text-emerald-600 dark:text-emerald-400' : state === 'nogps' ? 'text-slate-400' : 'text-slate-500 dark:text-slate-400')}>
+    <span className={cn('inline-flex items-center gap-1.5 text-xs font-medium', state === 'moving' ? 'text-emerald-600 dark:text-emerald-400' : state === 'nogps' ? 'text-slate-400' : 'text-tertiary')}>
       <span className="relative flex h-2 w-2">
         {state === 'moving' && <span className="pulse-ring absolute inline-flex h-full w-full rounded-full" style={{ background: m.color }} />}
         <span className="relative inline-flex h-2 w-2 rounded-full" style={{ background: m.color }} />
@@ -117,14 +117,16 @@ export function VehicleTree({ onFocus }: { onFocus?: (v: Vehicle) => void }) {
             ))}
           </Select>
         )}
-        <div className="no-scrollbar -mx-1 flex gap-1 overflow-x-auto px-1">
+        <div className="flex flex-wrap gap-1.5" role="group" aria-label="Filter po statusu">
           {chips.map((c) => (
             <button
               key={c.id}
+              type="button"
+              aria-pressed={status === c.id}
               onClick={() => setStatus(c.id)}
               className={cn(
-                'flex shrink-0 items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-medium ring-1 ring-inset transition',
-                status === c.id ? 'bg-navy-800 text-white ring-navy-800 dark:bg-brand-600 dark:ring-brand-600' : 'bg-white text-slate-600 ring-slate-200 hover:bg-slate-50 dark:bg-slate-900 dark:text-slate-300 dark:ring-slate-700',
+                'flex shrink-0 items-center gap-1.5 rounded-md px-2 py-1 text-xs font-semibold ring-1 ring-inset transition duration-100 ease-linear outline-brand focus-visible:outline-2',
+                status === c.id ? 'bg-active text-secondary_hover ring-primary' : 'bg-primary text-tertiary ring-secondary hover:bg-primary_hover hover:text-secondary',
               )}
             >
               {c.id !== 'all' && <span className="h-1.5 w-1.5 rounded-full" style={{ background: c.color }} />}
@@ -141,9 +143,9 @@ export function VehicleTree({ onFocus }: { onFocus?: (v: Vehicle) => void }) {
             label={<span className="text-xs font-medium">Izaberi sva dostupna</span>}
           />
           <div className="flex items-center gap-2">
-            <span className="rounded-md bg-brand-50 px-1.5 py-0.5 text-[11px] font-semibold text-brand-700 dark:bg-brand-500/15 dark:text-brand-200">{selected.length} izabrano</span>
+            <span className="rounded-md bg-brand-50 px-1.5 py-0.5 text-xs font-semibold text-brand-700 dark:bg-brand-500/15 dark:text-brand-200">{selected.length} izabrano</span>
             {selected.length > 0 && (
-              <button onClick={() => setSelected([])} className="flex items-center gap-0.5 text-[11px] font-medium text-slate-500 hover:text-red-600">
+              <button onClick={() => setSelected([])} className="flex items-center gap-0.5 text-xs font-medium text-slate-500 hover:text-red-600">
                 <X size={12} /> Poništi
               </button>
             )}
@@ -159,13 +161,13 @@ export function VehicleTree({ onFocus }: { onFocus?: (v: Vehicle) => void }) {
           const cSome = cIds.some((id) => selected.includes(id));
           return (
             <div key={cid} className="mb-1">
-              <div className="flex items-center gap-1.5 rounded-lg px-1.5 py-1.5 hover:bg-slate-50 dark:hover:bg-slate-800/50">
+              <div className="flex items-center gap-1.5 rounded-lg px-1.5 py-1.5 hover:bg-primary_hover/50">
                 <button onClick={() => setCollapsed((s) => ({ ...s, [cKey]: !s[cKey] }))} className="text-slate-400">
                   {collapsed[cKey] ? <ChevronRight size={15} /> : <ChevronDown size={15} />}
                 </button>
                 <Checkbox checked={cAll} indeterminate={!cAll && cSome} onChange={(v) => setGroup(cIds, v)} disabled={!cIds.length} />
                 <Building2 size={14} className="text-slate-400" />
-                <span className="truncate text-[12px] font-bold uppercase tracking-wide text-slate-700 dark:text-slate-200">{customers.get(cid)?.name.replace(' d.o.o.', '')}</span>
+                <span className="truncate text-[12px] font-bold uppercase tracking-wide text-secondary">{customers.get(cid)?.name.replace(' d.o.o.', '')}</span>
               </div>
               {!collapsed[cKey] &&
                 groups.map((g) => {
@@ -175,16 +177,16 @@ export function VehicleTree({ onFocus }: { onFocus?: (v: Vehicle) => void }) {
                   const moving = g.vehicles.filter((v) => stateOf(v) === 'moving').length;
                   return (
                     <div key={g.groupId} className="ml-4">
-                      <div className="flex items-center gap-1.5 rounded-lg px-1.5 py-1.5 hover:bg-slate-50 dark:hover:bg-slate-800/50">
+                      <div className="flex items-center gap-1.5 rounded-lg px-1.5 py-1.5 hover:bg-primary_hover/50">
                         <button onClick={() => setCollapsed((s) => ({ ...s, [g.groupId]: !s[g.groupId] }))} className="text-slate-400">
                           {collapsed[g.groupId] ? <ChevronRight size={15} /> : <ChevronDown size={15} />}
                         </button>
                         <Checkbox checked={all} indeterminate={!all && some} onChange={(v) => setGroup(gIds, v)} disabled={!gIds.length} />
                         <span className="h-2.5 w-2.5 rounded-[4px]" style={{ background: g.color }} />
-                        <button className="flex-1 truncate text-left text-[13px] font-semibold text-slate-800 dark:text-slate-100" onClick={() => setGroup(gIds, !all)}>
+                        <button className="flex-1 truncate text-left text-sm font-semibold text-primary" onClick={() => setGroup(gIds, !all)}>
                           {g.name}
                         </button>
-                        <span className="text-[10px] font-medium text-slate-400">
+                        <span className="text-xs font-medium text-slate-400">
                           {moving > 0 && <span className="text-emerald-600">{moving}▲ </span>}
                           {g.vehicles.length}
                         </span>
@@ -202,7 +204,7 @@ export function VehicleTree({ onFocus }: { onFocus?: (v: Vehicle) => void }) {
                                 onClick={() => (can ? onFocus?.(v) : undefined)}
                                 className={cn(
                                   'group flex items-center gap-2 rounded-lg px-1.5 py-1.5 transition',
-                                  can ? 'cursor-pointer hover:bg-slate-50 dark:hover:bg-slate-800/60' : 'opacity-55',
+                                  can ? 'cursor-pointer hover:bg-primary_hover/60' : 'opacity-55',
                                   focusId === v.id && 'bg-brand-50/70 dark:bg-brand-500/10',
                                 )}
                                 title={can ? 'Klik – prikaži na mapi' : 'Vozilo nema GPS uređaj i ne može se pratiti'}
@@ -218,13 +220,13 @@ export function VehicleTree({ onFocus }: { onFocus?: (v: Vehicle) => void }) {
                                 </div>
                                 <div className="min-w-0 flex-1">
                                   <div className="flex items-center gap-1.5">
-                                    <span className="truncate text-[13px] font-semibold text-slate-800 dark:text-slate-100">{v.registration}</span>
+                                    <span className="truncate text-sm font-semibold text-primary">{v.registration}</span>
                                   </div>
                                   <div className="flex items-center gap-2">
                                     <VehicleStatusBadge live={live} />
                                   </div>
                                 </div>
-                                <span className="hidden max-w-[80px] truncate text-[10px] text-slate-400 group-hover:inline">{v.name}</span>
+                                <span className="hidden max-w-[80px] truncate text-xs text-slate-400 group-hover:inline">{v.name}</span>
                               </li>
                             );
                           })}

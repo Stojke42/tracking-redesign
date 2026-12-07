@@ -24,7 +24,9 @@ function download(blob: Blob, filename: string) {
 
 export function toCsv<T>(rows: T[], cols: ExportColumn<T>[]) {
   const esc = (v: unknown) => {
-    const s = v === null || v === undefined ? '' : String(v);
+    let s = v === null || v === undefined ? '' : String(v);
+    // Spreadsheet apps run a cell that starts with = + - @ as a formula: text like that is kept as text (numbers stay numbers)
+    if (/^[=+\-@\t\r]/.test(s) && !/^[-+]?\d[\d.,\s]*%?$/.test(s)) s = `'${s}`;
     return /[;"\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
   };
   return [cols.map((c) => esc(c.label)).join(';'), ...rows.map((r) => cols.map((c) => esc(c.value(r))).join(';'))].join('\r\n');
@@ -57,14 +59,18 @@ export async function exportRows<T>(
     return name;
   }
   if (fmt === 'xlsx') {
-    const XLSX = await import('xlsx');
-    const data = [cols.map((c) => c.label), ...rows.map((r) => cols.map((c) => c.value(r) ?? ''))];
-    const ws = XLSX.utils.aoa_to_sheet([[opts.title], [opts.subtitle ?? ''], [], ...data]);
-    ws['!cols'] = cols.map((c) => ({ wch: Math.max(10, Math.min(40, c.label.length + 6)) }));
-    const wb = XLSX.utils.book_new();
-    XLSX.utils.book_append_sheet(wb, ws, 'Izveštaj');
+    const { default: writeXlsxFile } = await import('write-excel-file/browser');
+    // values are written as typed cells (text stays text, never a formula)
+    const cell = (v: string | number | null | undefined) => (v === null || v === undefined || v === '' ? null : typeof v === 'number' ? { value: v, type: Number } : { value: String(v), type: String });
+    const data = [
+      [{ value: opts.title, type: String, fontWeight: 'bold' as const }],
+      [cell(opts.subtitle)],
+      [],
+      cols.map((c) => ({ value: c.label, type: String, fontWeight: 'bold' as const })),
+      ...rows.map((r) => cols.map((c) => cell(c.value(r)))),
+    ];
     const name = `${base}.xlsx`;
-    XLSX.writeFile(wb, name);
+    download(await writeXlsxFile(data, { sheet: 'Izveštaj', columns: cols.map((c) => ({ width: Math.max(10, Math.min(40, c.label.length + 6)) })) }).toBlob(), name);
     return name;
   }
   const [{ jsPDF }, autoTable, fonts] = await Promise.all([import('jspdf'), import('jspdf-autotable'), loadFonts()]);

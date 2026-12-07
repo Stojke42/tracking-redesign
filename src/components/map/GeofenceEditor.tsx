@@ -91,29 +91,29 @@ export function GeofenceEditor({
   useEffect(() => setDrawing(value.length === 0), [fitKey]); // eslint-disable-line react-hooks/exhaustive-deps
   const area = polygonAreaKm2(value);
   return (
-    <div className={cn('relative overflow-hidden rounded-xl border border-slate-200 dark:border-slate-700', className)}>
+    <div className={cn('relative overflow-hidden rounded-xl border border-primary', className)}>
       <FleetMap controls center={initialCenter ?? (value.length ? centroid(value) : [45.8152, 19.6318])} zoom={value.length ? 15 : 13} toggles={[]}>
         <GeofenceLayer geofences={others} />
         <Editor points={value} onChange={onChange} drawing={drawing} color={color} />
         <FitOnce points={value} nonce={fitKey} />
       </FleetMap>
-      <div className="absolute left-3 top-3 z-[500] flex flex-wrap gap-1.5">
-        <Button size="sm" variant={drawing ? 'primary' : 'outline'} icon={drawing ? PenLine : MousePointer2} onClick={() => setDrawing(!drawing)} className="shadow-panel">
+      <div className="absolute left-3 top-3 z-500 flex flex-wrap gap-1.5">
+        <Button size="sm" variant={drawing ? 'primary' : 'outline'} icon={drawing ? PenLine : MousePointer2} onClick={() => setDrawing(!drawing)} className="shadow-lg">
           {drawing ? 'Crtanje: klik dodaje tačku' : 'Nastavi crtanje'}
         </Button>
-        <Button size="sm" variant="outline" icon={Undo2} disabled={!value.length} onClick={() => onChange(value.slice(0, -1))} className="shadow-panel">
+        <Button size="sm" variant="outline" icon={Undo2} disabled={!value.length} onClick={() => onChange(value.slice(0, -1))} className="shadow-lg">
           Poništi tačku
         </Button>
-        <Button size="sm" variant="outline" icon={Trash2} disabled={!value.length} onClick={() => { onChange([]); setDrawing(true); }} className="shadow-panel">
+        <Button size="sm" variant="outline" icon={Trash2} disabled={!value.length} onClick={() => { onChange([]); setDrawing(true); }} className="shadow-lg">
           Obriši
         </Button>
         {drawing && value.length >= 3 && (
-          <Button size="sm" variant="success" onClick={() => setDrawing(false)} className="shadow-panel">
+          <Button size="sm" variant="success" onClick={() => setDrawing(false)} className="shadow-lg">
             Završi poligon
           </Button>
         )}
       </div>
-      <div className="absolute bottom-3 left-3 z-[500] rounded-lg bg-white/95 px-2.5 py-1.5 text-[11px] text-slate-600 shadow-panel dark:bg-slate-900/95 dark:text-slate-300">
+      <div className="absolute bottom-3 left-3 z-500 rounded-lg bg-white/95 px-2.5 py-1.5 text-xs text-slate-600 shadow-lg dark:bg-slate-900/95 dark:text-slate-300">
         {value.length} tačaka{value.length >= 3 && ` · površina ${area < 1 ? `${fmtNum(area * 1e6, 0)} m²` : `${fmtNum(area, 2)} km²`}`} · prevucite tačku za izmenu · desni klik briše tačku · klik na sredinu ivice dodaje tačku
       </div>
     </div>
