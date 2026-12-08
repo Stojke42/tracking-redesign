@@ -11,7 +11,7 @@ export type ExportFormat = 'pdf' | 'xlsx' | 'csv';
 const stamp = () => format(new Date(), 'yyyyMMdd-HHmm');
 const safe = (s: string) => s.replace(/[^\p{L}\p{N}]+/gu, '-').replace(/^-|-$/g, '');
 
-function download(blob: Blob, filename: string) {
+export function download(blob: Blob, filename: string) {
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
   a.href = url;

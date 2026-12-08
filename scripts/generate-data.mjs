@@ -729,6 +729,224 @@ const gazetteer = [
   }
 }
 
+// ---------- Tires & tire sets ----------
+// Every tire is listed on its own; a set (komplet) groups 1..n tires and is linked to one vehicle.
+// Only one set per vehicle is mounted, the others are stored. Own RNG, so the rest of the data stays unchanged.
+{
+  let s2 = 77031;
+  const r2 = () => { s2 |= 0; s2 = (s2 + 0x6d2b79f5) | 0; let t = Math.imul(s2 ^ (s2 >>> 15), 1 | s2); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+  const ri = (a, b) => Math.floor(a + r2() * (b - a + 1));
+  const pk = (arr) => arr[Math.floor(r2() * arr.length)];
+  for (let i = inventory.length - 1; i >= 0; i--) if (inventory[i].category === 'tires' || inventory[i].category === 'tire_sets') inventory.splice(i, 1);
+
+  const MODELS_BY = {
+    Zimski: { Michelin: 'Alpin 6', Continental: 'WinterContact TS 870', Bridgestone: 'Blizzak LM005', Goodyear: 'UltraGrip Performance 3', Pirelli: 'Winter Sottozero 3', Sava: 'Eskimo HP2', Tigar: 'Winter' },
+    Letnji: { Michelin: 'Primacy 4+', Continental: 'EcoContact 6', Bridgestone: 'Turanza 6', Goodyear: 'EfficientGrip Performance 2', Pirelli: 'Cinturato P7', Sava: 'Intensa HP2', Tigar: 'High Performance' },
+    Celogodišnji: { Michelin: 'X Multi D', Continental: 'Conti Hybrid HD3', Bridgestone: 'Duravis R-Drive 002', Goodyear: 'KMAX D Gen-2', Pirelli: 'TH:01', Sava: 'Orjak 5', Tigar: 'Cargo Speed Evo' },
+  };
+  const TIRE_SEASON = { Zimski: 'Zimska', Letnji: 'Letnja', Celogodišnji: 'Celogodišnja' };
+  const SEASON_WORD = { Zimski: 'Zimski', Letnji: 'Letnji', Celogodišnji: 'Celogodišnji' };
+  const STORAGE = ['Magacin Subotica – regal 12', 'Servisni centar BT – regal A3', 'Vulkanizer Topola', 'Magacin Novi Sad – polica 4'];
+  const dimFor = (v) => (v.type === 'truck' ? '315/70 R22.5' : v.type === 'bus' ? '225/75 R16C' : v.type === 'van' ? '205/65 R16C' : v.id === 'v41' ? '245/40 R19' : pk(['205/55 R16', '225/45 R17', '215/60 R17']));
+  const positionsFor = (v) => (v.type === 'truck' ? ['PL', 'PD', 'ZL spolja', 'ZL unutra', 'ZD unutra', 'ZD spolja'] : v.type === 'bus' ? ['PL', 'PD', 'ZL spolja', 'ZL unutra', 'ZD unutra', 'ZD spolja'] : ['PL', 'PD', 'ZL', 'ZD']);
+  let tN = 1; let sN = 1;
+  const user = 'Viktor Stojanović';
+  const addTire = (customerId, season, brand, dim, position, setId, vehicleId, status, km, tread) => {
+    const id = `ty${tN++}`;
+    inventory.push({
+      id, category: 'tires', customerId, name: `${brand} ${MODELS_BY[season][brand]}`, identifier: `DOT ${String(ri(1, 52)).padStart(2, '0')}${ri(21, 25)}`, vehicleId, employeeId: null, status, validUntil: null, setId,
+      attributes: { brand, dimension: dim, position, season: TIRE_SEASON[season], treadDepth: tread, km },
+      history: [{ date: iso(dayAt(-ri(200, 700), 10)), action: 'created', vehicleId: null, note: 'Guma uneta u evidenciju', user }],
+      createdAt: iso(dayAt(-ri(200, 700), 9)),
+    });
+    return id;
+  };
+  const addSet = (v, season, mounted, opts = {}) => {
+    const id = `ts${sN++}`;
+    const brand = opts.brand ?? pk(Object.keys(MODELS_BY[season]));
+    const dim = opts.dim ?? dimFor(v ?? { type: 'car' });
+    const positions = opts.positions ?? (v ? positionsFor(v) : ['PL', 'PD', 'ZL', 'ZD']);
+    const customerId = v?.customerId ?? opts.customerId ?? 'c1';
+    const storage = pk(STORAGE);
+    const history = [{ date: iso(dayAt(-ri(400, 700), 9)), action: 'created', vehicleId: null, note: 'Kreiran komplet', user }];
+    if (v) history.push({ date: iso(dayAt(-ri(300, 399), 10)), action: 'assigned', vehicleId: v.id, note: `Komplet vezan za vozilo ${v.registration}`, user });
+    if (v && mounted) history.push({ date: iso(dayAt(-ri(15, 40), 8)), action: 'mounted', vehicleId: v.id, note: `Montiran na vozilo ${v.registration}`, user });
+    if (v && !mounted) history.push({ date: iso(dayAt(-ri(15, 40), 8)), action: 'demounted', vehicleId: v.id, note: `Demontiran sa vozila ${v.registration} i uskladišten`, user });
+    inventory.push({
+      id, category: 'tire_sets', customerId, name: opts.name ?? `${SEASON_WORD[season]} komplet – ${v ? v.registration : dim}`, identifier: `SET-${v ? v.registration.replace(/-/g, '') : String(sN + 100)}-${season[0]}`,
+      vehicleId: v?.id ?? null, employeeId: null, status: mounted ? 'mounted' : 'stored', validUntil: null,
+      attributes: { season, brand, dimension: dim, rims: v?.type === 'truck' || v?.type === 'bus' ? 'Čelične felne' : pk(['Alu felne', 'Čelične felne']), storage: mounted ? '' : storage },
+      history, createdAt: history[0].date,
+    });
+    const km = ri(4000, 60000);
+    for (const pos of positions) {
+      const tread = round(season === 'Zimski' ? 4 + r2() * 4 : 2.6 + r2() * 5, 1);
+      addTire(customerId, season, brand, dim, pos, id, v?.id ?? null, mounted ? 'mounted' : 'stored', km + ri(-800, 800), opts.lowTread && pos === 'PD' ? 1.8 : tread);
+    }
+    return id;
+  };
+
+  // Light vehicles: summer + winter set. In December the winter set is on, except on two cars still waiting for the change.
+  const lateChange = new Set(['v10', 'v13']);
+  const light = vehicles.filter((v) => ['car', 'van'].includes(v.type) && (v.customerId === 'c1' || ['v28', 'v29', 'v34', 'v35'].includes(v.id)));
+  for (const v of light) {
+    const winterOn = !lateChange.has(v.id);
+    const dim = dimFor(v);
+    addSet(v, 'Letnji', !winterOn, { dim, lowTread: v.id === 'v6' });
+    addSet(v, 'Zimski', winterOn, { dim });
+  }
+  // Heavy vehicles run all-season sets; a few also have a spare winter drive-axle set in storage.
+  const heavy = vehicles.filter((v) => ['truck', 'bus'].includes(v.type) && ['c1', 'c2'].includes(v.customerId));
+  for (const v of heavy) {
+    addSet(v, 'Celogodišnji', true);
+    if (['v13', 'v14', 'v23'].includes(v.id)) addSet(v, 'Zimski', false, { name: `Zimski komplet pogonske osovine – ${v.registration}`, positions: ['ZL spolja', 'ZL unutra', 'ZD unutra', 'ZD spolja'] });
+  }
+  // Sets not linked to any vehicle (spares in the warehouse)
+  addSet(null, 'Zimski', false, { name: 'Rezervni zimski komplet 205/55 R16', dim: '205/55 R16', brand: 'Sava' });
+  addSet(null, 'Letnji', false, { name: 'Rezervni letnji par 205/65 R16C', dim: '205/65 R16C', brand: 'Tigar', positions: ['PL', 'PD'] });
+  // Loose tires on stock and written-off tires
+  for (let i = 0; i < 6; i++) { const b = pk(Object.keys(MODELS_BY.Letnji)); addTire('c1', pk(['Letnji', 'Zimski']), b, pk(['205/55 R16', '205/65 R16C', '225/45 R17']), 'Rezerva', null, null, 'stock', ri(0, 3000), round(7 + r2(), 1)); }
+  for (let i = 0; i < 3; i++) { const b = pk(Object.keys(MODELS_BY.Letnji)); addTire('c1', 'Letnji', b, '205/55 R16', '—', null, null, 'disposed', ri(55000, 80000), round(1.2 + r2() * 0.4, 1)); }
+}
+
+// ---------- Toll passes (TAG), fuel card transactions, purchase prices, extra GPS stock ----------
+// Own RNG again, so everything generated above stays identical.
+const tollPasses = []; const fuelTransactions = [];
+{
+  let s3 = 99173;
+  const r3 = () => { s3 |= 0; s3 = (s3 + 0x6d2b79f5) | 0; let t = Math.imul(s3 ^ (s3 >>> 15), 1 | s3); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+  const ri = (a, b) => Math.floor(a + r3() * (b - a + 1));
+  const pk = (arr) => arr[Math.floor(r3() * arr.length)];
+  const lerp = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
+
+  // --- toll gates on the A1 motorway (closed toll system: entry + exit)
+  const GATES = [
+    ['Subotica jug', lerp(N.SU, N.ZEDNIK, 0.45), 0], ['Žednik', N.ZEDNIK, 14], ['Bačka Topola', N.BT, 31], ['Mali Iđoš', N.MALI_IDJOS, 44], ['Feketić', N.FEKETIC, 50],
+    ['Srbobran', N.SRBOBRAN, 65], ['Zmajevo', N.ZMAJEVO, 77], ['Novi Sad sever', N.NS, 98], ['Beška', N.BESKA, 124], ['Inđija', N.INDJIJA, 134], ['Stara Pazova', N.PAZOVA, 145], ['Beograd – Šimanovci', N.ZEMUN, 170],
+  ].map(([name, p, km]) => ({ name, p, km }));
+  const RATE = { I: 6.4, IA: 9.6, II: 9.6, III: 16, IV: 25 };
+  const tags = inventory.filter((i) => i.category === 'toll_tags' && i.attributes.provider === 'JP Putevi Srbije');
+  const tagOf = new Map(tags.map((t) => [t.vehicleId, t]));
+  const routeStart = (r) => new Date(r.start).getTime();
+  // gates a route passes, in order: [gate, pointIndex]
+  const gateHits = (r) => {
+    const pts = routePoints[r.id]; const hits = [];
+    for (const g of GATES) {
+      let best = -1; let bd = 2.5;
+      pts.forEach((p, i) => { const d = haversine([p[1], p[2]], g.p); if (d < bd) { bd = d; best = i; } });
+      if (best >= 0) hits.push([g, best]);
+    }
+    return hits.sort((a, b) => a[1] - b[1]);
+  };
+  const highwayRoutes = routes.filter((r) => r.customerId === 'c1').map((r) => ({ r, hits: gateHits(r) })).filter((x) => x.hits.length >= 2);
+
+  // Scenario: the tag of vehicle A is moved to vehicle B (no tag of its own) 3 days ago, without any record in the system.
+  const swapFrom = dayAt(-3, 5).getTime();
+  const recent = (vid) => highwayRoutes.filter((x) => x.r.vehicleId === vid && routeStart(x.r) >= swapFrom);
+  const light = (v) => v.type === 'car' || v.type === 'van';
+  const B = vehicles.filter((v) => v.customerId === 'c1' && light(v) && !tagOf.has(v.id)).sort((a, b) => recent(b.id).length - recent(a.id).length)[0];
+  const A = vehicles.filter((v) => tagOf.has(v.id) && light(v) && v.id !== 'v1' && routes.some((r) => r.vehicleId === v.id && routeStart(r) >= swapFrom)).sort((a, b) => recent(a.id).length - recent(b.id).length || a.id.localeCompare(b.id))[0];
+  const swappedTag = tagOf.get(A.id);
+  const tagInVehicle = (vid, t) => (vid === B.id && t >= swapFrom ? swappedTag : vid === A.id && t >= swapFrom ? null : tagOf.get(vid));
+
+  let tpN = 1;
+  const addPass = (tag, gate, kind, ts, p, amount, entryName, km) => tollPasses.push({
+    id: `tp${tpN++}`, tagId: tag.id, tagNumber: tag.identifier, provider: tag.attributes.provider, station: gate.name, kind, entryStation: entryName ?? null, distanceKm: km ?? null,
+    timestamp: iso(ts), lat: round(p[0], 5), lng: round(p[1], 5), amount, currency: 'RSD', category: tag.attributes.category,
+  });
+  for (const { r, hits } of highwayRoutes) {
+    const pts = routePoints[r.id]; const st = routeStart(r);
+    const tag = tagInVehicle(r.vehicleId, st); if (!tag) continue;
+    const [g1, i1] = hits[0]; const [g2, i2] = hits[hits.length - 1];
+    const km = Math.abs(g2.km - g1.km); if (km < 8) continue;
+    const amount = Math.round((km * (RATE[tag.attributes.category] ?? 6.4)) / 10) * 10;
+    addPass(tag, g1, 'entry', st + pts[i1][0] * 1000, [pts[i1][1], pts[i1][2]], 0);
+    addPass(tag, g2, 'exit', st + pts[i2][0] * 1000, [pts[i2][1], pts[i2][2]], amount, g1.name, km);
+  }
+  // Older passes (12 months, before the GPS history kept in the demo) – used for the spending statistics
+  const firstRoute = Math.min(...routes.map(routeStart));
+  for (const tag of tags) {
+    for (let d = -365; d < -7; d += ri(3, 9)) {
+      const ts = dayAt(d, ri(6, 16), ri(0, 59)).getTime(); if (ts >= firstRoute) break;
+      let a = ri(0, GATES.length - 1); let b = ri(0, GATES.length - 1); if (Math.abs(GATES[a].km - GATES[b].km) < 20) continue;
+      const km = Math.abs(GATES[a].km - GATES[b].km); const amount = Math.round((km * (RATE[tag.attributes.category] ?? 6.4)) / 10) * 10;
+      addPass(tag, GATES[a], 'entry', ts, GATES[a].p, 0);
+      addPass(tag, GATES[b], 'exit', ts + (km / 110) * 3600e3, GATES[b].p, amount, GATES[a].name, km);
+    }
+  }
+  tollPasses.sort((x, y) => x.timestamp.localeCompare(y.timestamp));
+  console.log(`toll passes ${tollPasses.length}; tag of ${A.registration} moved to ${B.registration}`);
+
+  // --- fuel card transactions (as delivered by the card issuer's API)
+  const cards = inventory.filter((i) => i.category === 'fuel_cards' && i.vehicleId);
+  const cardOf = new Map(cards.map((c) => [c.vehicleId, c]));
+  let ftN = 1;
+  const PRICE = { Dizel: 199.9, Benzin: 186.5 };
+  const addTx = (card, v, ts, liters, station, address, p) => {
+    const ppl = PRICE[v.fuelType] ?? 199.9;
+    fuelTransactions.push({
+      id: `ft${ftN++}`, cardId: card.id, cardNumber: card.identifier, provider: card.attributes.provider, vehicleId: v.id, customerId: v.customerId, timestamp: iso(ts),
+      station, address, lat: p ? round(p[0], 5) : null, lng: p ? round(p[1], 5) : null, product: v.fuelType === 'Benzin' ? 'BMB 95' : 'Evro dizel', liters: round(liters, 2), pricePerLiter: ppl, amount: Math.round(liters * ppl),
+      receiptNo: `${String(card.attributes.provider).slice(0, 3).toUpperCase()}-${ri(100000, 999999)}`,
+    });
+  };
+  const refuels = fuelEvents.filter((f) => f.classification === 'refueling' && cardOf.has(f.vehicleId));
+  const inflate = new Set(refuels.filter((_, i) => i % 6 === 2).slice(0, 4).map((f) => f.id));
+  for (const fe of refuels) {
+    const v = vehicles.find((x) => x.id === fe.vehicleId);
+    const liters = inflate.has(fe.id) ? fe.difference + ri(14, 24) + r3() : fe.difference * (1 + (r3() - 0.5) * 0.03);
+    addTx(cardOf.get(fe.vehicleId), v, new Date(fe.timestamp).getTime() + ri(3, 9) * 60e3, liters, fe.address.split(', ').slice(1).join(', ') || fe.address, fe.address, [fe.lat, fe.lng]);
+  }
+  // A card used while its vehicle stood parked (fuel went into a canister or another car)
+  {
+    const v = vehicles.find((x) => x.id === cards[3].vehicleId);
+    addTx(cards[3], v, dayAt(-2, 19, 41).getTime(), 48.6, 'NIS Petrol', 'Subotica, Put Edvarda Kardelja 2, NIS Petrol', [46.0912, 19.6512]);
+  }
+  // 12 months of history before the GPS window – spending statistics only
+  for (const card of cards) {
+    const v = vehicles.find((x) => x.id === card.vehicleId);
+    for (let d = -365; d < -7; d += ri(4, 10)) {
+      const ts = dayAt(d, ri(6, 19), ri(0, 59)).getTime(); if (ts >= firstRoute) break;
+      addTx(card, v, ts, v.tankCapacity * (0.5 + r3() * 0.4), pk(['NIS Petrol', 'OMV', 'MOL', 'Lukoil']), pk(['Subotica', 'Bačka Topola', 'Novi Sad', 'Sombor']), null);
+    }
+  }
+  fuelTransactions.sort((x, y) => x.timestamp.localeCompare(y.timestamp));
+
+  // --- purchase prices for the cost statistics
+  const tirePrice = (dim) => (dim.includes('22.5') ? ri(38000, 52000) : dim.includes('R19') ? ri(24000, 29000) : dim.includes('R17') ? ri(12500, 17500) : dim.includes('C') ? ri(11000, 15500) : ri(8500, 12500));
+  for (const set of inventory.filter((i) => i.category === 'tire_sets')) {
+    const bought = iso(dayAt(-ri(15, 420), 10));
+    for (const t of inventory.filter((i) => i.category === 'tires' && i.setId === set.id)) { t.attributes.price = tirePrice(String(t.attributes.dimension)); t.attributes.purchasedAt = bought; }
+  }
+  for (const t of inventory.filter((i) => i.category === 'tires' && !i.setId)) { t.attributes.price = tirePrice(String(t.attributes.dimension)); t.attributes.purchasedAt = iso(dayAt(-ri(10, 400), 10)); }
+  for (const i of inventory.filter((x) => x.category === 'first_aid')) { i.attributes.price = ri(18, 32) * 100; i.attributes.purchasedAt = iso(dayAt(-ri(10, 400), 10)); }
+  for (const i of inventory.filter((x) => x.category === 'fire_equipment')) i.attributes.inspectionCost = ri(12, 26) * 100;
+  for (const i of inventory.filter((x) => x.category === 'toll_tags')) { i.attributes.price = 1500; i.attributes.purchasedAt = iso(dayAt(-ri(200, 700), 10)); }
+
+  // --- GPS devices on stock and returned for repair
+  const stockModels = [['Teltonika FMB920', 'stock'], ['Teltonika FMB920', 'stock'], ['Teltonika FMB920', 'faulty'], ['Teltonika FMC130', 'stock'], ['Teltonika FMC130', 'faulty'], ['Teltonika FMC130', 'faulty'], ['Teltonika FMC650', 'stock'], ['Teltonika FMC650', 'faulty'], ['Ruptela FM-Eco4+', 'stock']];
+  for (const [model, status] of stockModels) {
+    gpsDevices.push({
+      id: `d${devN++}`, customerId: model.startsWith('Ruptela') ? 'c3' : 'c1', model, imei: `35209308${ri(1000000, 9999999)}`, serial: `SN${ri(10000000, 99999999)}`, firmware: MODELS[model]?.fw ?? '', vehicleId: null,
+      simNumber: '', simOperator: '', installedAt: null, status, supports: MODELS[model]?.supports ?? [], primary: false,
+      notes: status === 'faulty' ? pk(['Vraćen sa vozila – ne javlja GNSS poziciju', 'Oštećen konektor napajanja', 'Ne registruje se na mrežu – poslat na servis']) : 'Nov uređaj na lageru',
+    });
+  }
+}
+
+// ---------- Working hours ----------
+{
+  const MON_FRI = [1, 2, 3, 4, 5];
+  const special = {
+    e4: { days: MON_FRI, from: '07:00', to: '15:00' }, e5: { days: MON_FRI, from: '07:00', to: '15:00' }, e7: { days: MON_FRI, from: '07:00', to: '15:00' },
+    e8: { days: [1, 2, 3, 4, 5, 6], from: '06:00', to: '14:00' }, e9: { days: [1, 2, 3, 4, 5, 6], from: '14:00', to: '22:00' },
+    e11: { days: [1, 2, 3, 4, 5, 6], from: '06:00', to: '14:00' }, e12: { days: MON_FRI, from: '07:00', to: '15:00' }, e15: { days: MON_FRI, from: '06:00', to: '14:00' },
+    e17: { days: [1, 2, 3, 4, 5, 6], from: '05:00', to: '17:00' }, e18: { days: [1, 2, 3, 4, 5, 6], from: '05:00', to: '17:00' }, e19: { days: MON_FRI, from: '06:00', to: '14:00' }, e20: { days: MON_FRI, from: '13:00', to: '21:00' },
+    e23: { days: MON_FRI, from: '06:00', to: '16:00' }, e24: { days: MON_FRI, from: '06:00', to: '16:00' }, e25: { days: MON_FRI, from: '06:00', to: '16:00' },
+  };
+  for (const e of employees) e.workSchedule = special[e.id] ?? { days: MON_FRI, from: '08:00', to: '16:00' };
+}
+
 const meta = { baseDate: BASE_DATE, generatedAt: new Date().toISOString(), version: 1 };
 
 const write = (name, data) => fs.writeFileSync(path.join(OUT, name), JSON.stringify(data));
@@ -744,6 +962,8 @@ write('routes.json', routes);
 write('route-points.json', routePoints);
 write('driving-events.json', drivingEvents);
 write('fuel-events.json', fuelEvents);
+write('toll-passes.json', tollPasses);
+write('fuel-transactions.json', fuelTransactions);
 write('geofences.json', geofences);
 write('inventory.json', inventory);
 write('maintenance.json', maintenance);

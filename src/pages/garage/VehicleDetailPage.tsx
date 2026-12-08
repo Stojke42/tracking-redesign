@@ -28,6 +28,7 @@ import { useDb } from '@/store/db';
 import { useLive } from '@/store/live';
 import { useUi } from '@/store/ui';
 import { VehicleFormModal } from '@/components/forms/VehicleForm';
+import { TireSetsView, TiresList } from '@/components/forms/TireComponents';
 import { InventoryList } from '@/components/forms/InventoryComponents';
 import { MaintenanceTaskModal } from '@/components/forms/MaintenanceTaskModal';
 import { AssignDeviceDialog, DeviceStatusBadge } from '@/components/telemetry/DeviceComponents';
@@ -273,8 +274,12 @@ function VehicleDetail({ v }: { v: Vehicle }) {
 
       {tab === 'tires' && (
         <div className="space-y-5">
-          <Card><CardHeader title="Montirane gume" /><InventoryList category="tires" vehicleId={v.id} compact /></Card>
-          <Card><CardHeader title="Kompleti guma" /><InventoryList category="tire_sets" vehicleId={v.id} compact /></Card>
+          <div>
+            <h3 className="mb-1 text-md font-semibold text-primary">Kompleti guma</h3>
+            <p className="mb-3 text-sm text-tertiary">Na vozilu može biti montiran samo jedan komplet; ostali vezani kompleti su demontirani.</p>
+            <TireSetsView vehicleId={v.id} />
+          </div>
+          <Card><CardHeader title="Gume na vozilu i u vezanim kompletima" /><TiresList vehicleId={v.id} /></Card>
         </div>
       )}
       {tab === 'insurance' && <Card><CardHeader title="Polise osiguranja" /><InventoryList category="insurance" vehicleId={v.id} compact /></Card>}

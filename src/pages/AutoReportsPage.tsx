@@ -7,6 +7,7 @@ import { useAllEnrichedRoutes, useLookups, useScope } from '@/hooks/useScope';
 import { useDb } from '@/store/db';
 import { confirmDialog, toast } from '@/store/toast';
 import { EVENTS, FUEL_EVENTS } from '@/lib/seed';
+import { currentChecks } from '@/hooks/useChecks';
 import { EVENT_META, MAINTENANCE_CATEGORY_LABELS, PRIORITY_LABELS, ROUTE_TYPE_LABELS, SEVERITY_LABELS, TASK_STATUS_LABELS } from '@/lib/labels';
 import { fmtDate, fmtDateTime, fmtDuration, fmtNum, fmtSigned, uid } from '@/lib/format';
 import { exportRows, type ExportColumn } from '@/lib/export';
@@ -83,7 +84,7 @@ function useReportData() {
         _sort: { start: r.start, end: r.end, distanceKm: r.distanceKm, fuelUsed: r.fuelUsed, difference: r.avgConsumption - r.normative, maxSpeed: r.maxSpeed, day: r.start.slice(0, 10) },
       }));
     if (t.dataset === 'events')
-      rows = EVENTS.filter((e) => vehicleOk(e.vehicleId) && inRange(e.timestamp)).map((e) => ({
+      rows = [...EVENTS, ...currentChecks().events].filter((e) => vehicleOk(e.vehicleId) && inRange(e.timestamp)).map((e) => ({
         timestamp: fmtDateTime(e.timestamp), vehicle: lk.reg(e.vehicleId), driver: lk.empName(e.driverId), type: EVENT_META[e.type].label, severity: SEVERITY_LABELS[e.severity], value: e.unit ? `${e.value} ${e.unit}` : '', threshold: e.threshold ? `${e.threshold} ${e.unit}` : '', description: e.description,
         _sort: { timestamp: e.timestamp, day: e.timestamp.slice(0, 10) },
       }));

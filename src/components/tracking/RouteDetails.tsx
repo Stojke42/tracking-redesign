@@ -5,7 +5,8 @@ import { Badge, Button, Select, cn } from '@/components/ui';
 import { useLookups, useScope } from '@/hooks/useScope';
 import { useUi } from '@/store/ui';
 import { useDb } from '@/store/db';
-import { EVENTS_BY_ROUTE, ROUTE_POINTS } from '@/lib/seed';
+import { ROUTE_POINTS } from '@/lib/seed';
+import { routeEvents, useOutsideWork } from '@/hooks/useChecks';
 import { EVENT_META, ROUTE_TYPE_LABELS, ROUTE_TYPE_TONE, VEHICLE_TYPE_ICONS } from '@/lib/labels';
 import { fmtDateTime, fmtDuration, fmtKm, fmtL, fmtNum, fmtSigned, fmtTime, fmtTimeSec } from '@/lib/format';
 import { interpolateAt } from '@/components/map/FleetMap';
@@ -29,7 +30,7 @@ export function TelemetryChart({ routeId, start, height = 210 }: { routeId: stri
   const [on, setOn] = useState<Record<Series, boolean>>({ speed: true, fuel: true, rpm: false, ign: true });
   const startMs = new Date(start).getTime();
   const data = useMemo(() => pts.map((p) => ({ t: p[0], speed: p[3], rpm: p[4], fuel: p[5], ign: p[6] ? 1 : 0 })), [pts]);
-  const events = EVENTS_BY_ROUTE[routeId] ?? [];
+  const events = routeEvents(routeId);
   const maxFuel = Math.max(...data.map((d) => d.fuel), 1);
   return (
     <div>
@@ -190,7 +191,8 @@ export function RouteDetails({ route, onBack }: { route: EnrichedRoute; onBack?:
   const setRouteType = useDb((s) => s.setRouteType);
   const setUi = useUi((s) => s.set);
   const highlightEventId = useUi((s) => s.highlightEventId);
-  const events = EVENTS_BY_ROUTE[route.id] ?? [];
+  const events = routeEvents(route.id);
+  const outsideWork = useOutsideWork();
   const v = lk.vehicles.get(route.vehicleId);
   const diff = route.avgConsumption - route.normative;
   const exportPoints = async () => {
@@ -323,6 +325,7 @@ export function RouteDetails({ route, onBack }: { route: EnrichedRoute; onBack?:
                       <span className="text-xs tabular-nums text-slate-400">{fmtTime(e.timestamp)}</span>
                     </div>
                     <div className="text-xs text-tertiary">{e.description}</div>
+                    {outsideWork(e) && <Badge tone="amber" className="mt-1">Van radnog vremena vozača</Badge>}
                   </div>
                 </button>
               </li>

@@ -1,11 +1,13 @@
 import { useMemo, useState } from 'react';
-import { Cpu, Package, Plus, Wifi, WifiOff, AlertTriangle } from 'lucide-react';
+import { Cpu, FileSpreadsheet, Package, Plus, Wifi, WifiOff, AlertTriangle } from 'lucide-react';
 import { Button, DataTable, Drawer, Field, Input, Modal, Select, StatCard, PageHeader, type Column } from '@/components/ui';
 import { PageContainer } from '@/components/layout/AppShell';
 import { useLookups, useScope } from '@/hooks/useScope';
 import { useLive } from '@/store/live';
 import { useDb } from '@/store/db';
 import { DeviceDetail, DeviceStatusBadge } from '@/components/telemetry/DeviceComponents';
+import { GpsModelChart } from '@/components/garage/GarageStats';
+import { DeviceImportModal } from '@/components/forms/ImportDialogs';
 import { fmtRelative, uid } from '@/lib/format';
 import { toast } from '@/store/toast';
 import type { GpsDevice } from '@/types';
@@ -46,6 +48,7 @@ export function DeviceTable({ devices, onOpen, selectedId, pageSize = 15 }: { de
           <option value="offline">Offline</option>
           <option value="warning">Upozorenje</option>
           <option value="stock">Na lageru</option>
+          <option value="faulty">U kvaru</option>
         </Select>
       }
     />
@@ -56,28 +59,38 @@ export function DevicesPage() {
   const scope = useScope();
   const [openId, setOpenId] = useState<string | null>(null);
   const [create, setCreate] = useState(false);
+  const [importing, setImporting] = useState(false);
   const devices = scope.devices;
   const open = devices.find((d) => d.id === openId) ?? null;
-  const c = useMemo(() => ({ online: devices.filter((d) => d.status === 'online').length, offline: devices.filter((d) => d.status === 'offline').length, warning: devices.filter((d) => d.status === 'warning').length, stock: devices.filter((d) => d.status === 'stock').length }), [devices]);
+  const c = useMemo(() => ({ online: devices.filter((d) => d.status === 'online').length, offline: devices.filter((d) => d.status === 'offline').length, warning: devices.filter((d) => d.status === 'warning' || d.status === 'faulty').length, stock: devices.filter((d) => d.status === 'stock').length }), [devices]);
   return (
     <PageContainer>
       <PageHeader
         icon={Cpu}
         title="GPS uređaji"
         subtitle="Inventar uređaja, dodele vozilima i tehnička telemetrija"
-        actions={scope.can('devices.manage') && <Button variant="primary" icon={Plus} onClick={() => setCreate(true)}>Novi uređaj</Button>}
+        actions={
+          scope.can('devices.manage') && (
+            <>
+              <Button variant="outline" icon={FileSpreadsheet} onClick={() => setImporting(true)}>Uvoz iz tabele</Button>
+              <Button variant="primary" icon={Plus} onClick={() => setCreate(true)}>Novi uređaj</Button>
+            </>
+          )
+        }
       />
       <div className="mb-5 grid grid-cols-2 gap-3 lg:grid-cols-4">
         <StatCard icon={Wifi} label="Online" value={c.online} tone="green" />
         <StatCard icon={WifiOff} label="Offline" value={c.offline} tone="red" />
-        <StatCard icon={AlertTriangle} label="Upozorenje" value={c.warning} tone="amber" />
+        <StatCard icon={AlertTriangle} label="Upozorenje / u kvaru" value={c.warning} tone="amber" />
         <StatCard icon={Package} label="Na lageru" value={c.stock} tone="slate" />
       </div>
+      <GpsModelChart />
       <DeviceTable devices={devices} onOpen={(d) => setOpenId(d.id)} selectedId={openId} />
       <Drawer open={!!open} onClose={() => setOpenId(null)} title="Detalji GPS uređaja" subtitle={open?.imei} width="lg">
         {open && <DeviceDetail device={open} />}
       </Drawer>
       <NewDeviceModal open={create} onClose={() => setCreate(false)} />
+      <DeviceImportModal open={importing} onClose={() => setImporting(false)} />
     </PageContainer>
   );
 }

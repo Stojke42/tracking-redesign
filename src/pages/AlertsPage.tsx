@@ -105,9 +105,9 @@ export function describe(r: AlertRule) {
     case 'fuel':
       return `Alarm pri promeni nivoa goriva većoj od ${r.threshold} L.`;
     case 'geofence_entry':
-      return 'Alarm pri ulasku vozila u izabranu specijalnu lokaciju.';
+      return `Alarm pri ulasku vozila u izabranu specijalnu lokaciju${r.outsideWorkHoursOnly ? ' – samo van radnog vremena vozača' : ''}.`;
     case 'geofence_exit':
-      return 'Alarm pri izlasku vozila iz izabrane specijalne lokacije.';
+      return `Alarm pri izlasku vozila iz izabrane specijalne lokacije${r.outsideWorkHoursOnly ? ' – samo van radnog vremena vozača' : ''}.`;
     case 'inactivity':
       return `Alarm kada vozilo nije pokrenuto duže od ${r.threshold} h.`;
     case 'device_offline':
@@ -199,7 +199,13 @@ function AlertRuleBuilder({ open, rule, onClose }: { open: boolean; rule: AlertR
               </div>
             )}
             {needsGeofence && (
-              <Field label="Specijalna lokacija" error={err('geofence')}><Select value={f.geofenceId ?? ''} onChange={(e) => set('geofenceId', e.target.value || null)}><option value="">— izaberite —</option>{scope.geofences.map((g) => <option key={g.id} value={g.id}>{g.name}</option>)}</Select></Field>
+              <>
+                <Field label="Specijalna lokacija" error={err('geofence')}><Select value={f.geofenceId ?? ''} onChange={(e) => set('geofenceId', e.target.value || null)}><option value="">— izaberite —</option>{scope.geofences.map((g) => <option key={g.id} value={g.id}>{g.name}</option>)}</Select></Field>
+                <div className="flex items-start gap-3 rounded-lg p-3 ring-1 ring-secondary ring-inset">
+                  <Switch checked={!!f.outsideWorkHoursOnly} onChange={(v: boolean) => set('outsideWorkHoursOnly', v)} />
+                  <span className="text-sm"><span className="font-medium text-primary">Samo van radnog vremena vozača</span><span className="block text-xs text-tertiary">Alarm se šalje samo kada je vozač vozila van svog radnog vremena (podešava se kod zaposlenog).</span></span>
+                </div>
+              </>
             )}
             {['fuel', 'inactivity', 'device_offline', 'maintenance', 'insurance_expiration', 'equipment_expiration'].includes(f.category) && (
               <div className="grid grid-cols-2 gap-3">

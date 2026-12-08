@@ -10,6 +10,7 @@ import { EmptyState, Button } from '@/components/ui';
 import { homeRouteFor } from '@/lib/permissions';
 import { useNavigate } from 'react-router-dom';
 import { useSession } from '@/store/session';
+import { useCheckNotifications } from '@/hooks/useChecks';
 
 export function AppShell() {
   const scope = useScope();
@@ -19,6 +20,7 @@ export function AppShell() {
   useLiveSimulation();
   useReportScheduler();
   useDayRollover();
+  useCheckNotifications();
   useEffect(() => {
     const mq = window.matchMedia('(max-width: 1279px)');
     if (mq.matches) setSidebar(false);

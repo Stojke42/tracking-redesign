@@ -11,6 +11,8 @@ import routesRaw from '@/data/routes.json';
 import routePointsRaw from '@/data/route-points.json';
 import eventsRaw from '@/data/driving-events.json';
 import fuelRaw from '@/data/fuel-events.json';
+import tollRaw from '@/data/toll-passes.json';
+import fuelTxRaw from '@/data/fuel-transactions.json';
 import geofences from '@/data/geofences.json';
 import inventory from '@/data/inventory.json';
 import maintenance from '@/data/maintenance.json';
@@ -25,6 +27,8 @@ import type {
   DemoUser,
   DrivingEvent,
   FuelEvent,
+  FuelTransaction,
+  TollPass,
   GazetteerEntry,
   Route,
   RoutePoint,
@@ -50,6 +54,8 @@ export const EVENTS_BY_ROUTE = EVENTS.reduce<Record<string, DrivingEvent[]>>((ac
 }, {});
 export const FUEL_EVENTS: FuelEvent[] = (fuelRaw as FuelEvent[]).map((e) => ({ ...e, timestamp: shiftIso(e.timestamp, SHIFT)! }));
 export const GAZETTEER = gazetteer as GazetteerEntry[];
+export const TOLL_PASSES: TollPass[] = (tollRaw as TollPass[]).map((p) => ({ ...p, timestamp: shiftIso(p.timestamp, SHIFT)! }));
+export const FUEL_TRANSACTIONS: FuelTransaction[] = (fuelTxRaw as FuelTransaction[]).map((t) => ({ ...t, timestamp: shiftIso(t.timestamp, SHIFT)! }));
 
 export const DEFAULT_SETTINGS: Database['settings'] = {
   platformName: 'ST Fleet Solutions',
@@ -122,7 +128,7 @@ export function shiftDb(db: Database, days: number, touched?: ReadonlySet<string
     i.validUntil = sh(i.validUntil);
     i.createdAt = sh(i.createdAt)!;
     i.history.forEach((h) => (h.date = sh(h.date)!));
-    for (const k of ['date', 'validFrom', 'reportedAt', 'lastInspection', 'appliedAt', 'issuedAt']) {
+    for (const k of ['date', 'validFrom', 'reportedAt', 'lastInspection', 'appliedAt', 'issuedAt', 'purchasedAt']) {
       const v = i.attributes[k];
       if (typeof v === 'string' && /^\d{4}-\d{2}-\d{2}T/.test(v)) i.attributes[k] = sh(v);
     }

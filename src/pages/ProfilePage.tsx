@@ -37,6 +37,8 @@ import { PERMISSION_LABELS } from '@/lib/permissions';
 import { PASSWORD_RULES } from '@/lib/account';
 import { fmtDate, fmtDateTime, fmtDuration, fmtKm, fmtKmh, fmtL, fmtTime } from '@/lib/format';
 import { EVENTS_BY_ROUTE, ROUTE_POINTS } from '@/lib/seed';
+import { routeEvents } from '@/hooks/useChecks';
+import { fmtSchedule } from '@/lib/workHours';
 import type { LatLng } from '@/lib/geo';
 
 type Tab = 'overview' | 'trips' | 'security';
@@ -165,6 +167,7 @@ function Overview({ onTrips }: { onTrips: () => void }) {
                   { label: 'Pozicija', value: emp.position },
                   { label: 'Grupe', value: <div className="flex flex-wrap gap-1">{emp.groupIds.map((g) => lk.groups.get(g)).filter(Boolean).map((g) => <Badge key={g!.id}><span className="mr-1 inline-block h-2 w-2 rounded-xs" style={{ background: g!.color }} />{g!.name}</Badge>)}</div> },
                   { label: 'Zaposlen od', value: fmtDate(emp.hiredAt) },
+                  { label: 'Radno vreme', value: fmtSchedule(emp.workSchedule) },
                   { label: 'Vozačke kategorije', value: emp.licenseCategories.join(', ') || '—' },
                 ]
               : [
@@ -350,7 +353,7 @@ function MyTrips() {
   const km = list.reduce((s, r) => s + r.distanceKm, 0);
   const minutes = list.reduce((s, r) => s + r.durationMin, 0);
   const violations = list.reduce((s, r) => s + (EVENTS_BY_ROUTE[r.id] ?? []).filter((e) => VIOLATIONS.includes(e.type)).length, 0);
-  const selEvents = sel ? EVENTS_BY_ROUTE[sel.id] ?? [] : [];
+  const selEvents = sel ? routeEvents(sel.id) : [];
 
   return (
     <div>

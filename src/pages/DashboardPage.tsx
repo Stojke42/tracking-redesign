@@ -12,6 +12,7 @@ import { useSession } from '@/store/session';
 import { EVENT_META, EVENT_TYPES } from '@/lib/labels';
 import { fmtKm, fmtL, fmtNum } from '@/lib/format';
 import { bucketOf } from './MaintenancePage';
+import { ExpiryOverview } from '@/components/garage/GarageStats';
 import type { Customer } from '@/types';
 
 const tip = { contentStyle: { borderRadius: 12, border: '1px solid #e2e8f0', fontSize: 12, boxShadow: '0 10px 30px -12px rgba(15,33,71,.25)' } };
@@ -162,6 +163,7 @@ export function DashboardPage() {
         </Card>
       </div>
       {scope.user?.role === 'superadmin' && <GlobalStats />}
+      {scope.can('garage.view') && <ExpiryOverview />}
     </PageContainer>
   );
 }

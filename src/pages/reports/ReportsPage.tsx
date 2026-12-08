@@ -26,7 +26,7 @@ export function ReportsPage() {
   );
   const ghostIds = ui.highlightRouteIds.length ? ui.highlightRouteIds : ui.reportTab === 'routes' ? filtered.slice(0, 40).map((r) => r.id) : [];
   const fitPoints = useMemo<LatLng[]>(() => {
-    if (route) return (ROUTE_POINTS[route.id] ?? []).map((p) => [p[1], p[2]] as LatLng);
+    if (route) return [...(ROUTE_POINTS[route.id] ?? []).map((p) => [p[1], p[2]] as LatLng), ...routeEvents(route.id).filter((e) => e.type === 'toll_mismatch' || e.type === 'fuel_mismatch').map((e) => [e.lat, e.lng] as LatLng)];
     if (ui.highlightPoint && !ghostIds.length) return [[ui.highlightPoint.lat, ui.highlightPoint.lng]];
     return ghostIds.flatMap((id) => (ROUTE_POINTS[id] ?? []).filter((_, i) => i % 6 === 0).map((p) => [p[1], p[2]] as LatLng));
     // eslint-disable-next-line react-hooks/exhaustive-deps

@@ -12,7 +12,7 @@ import { EVENT_META, EVENT_TYPES, SEVERITY_LABELS, SEVERITY_TONE } from '@/lib/l
 import { fmtDate, fmtDateTime, fmtKm, fmtL, fmtNum, fmtSigned, matches } from '@/lib/format';
 import { exportRows } from '@/lib/export';
 import { toast } from '@/store/toast';
-import { EVENTS_BY_ROUTE, GAZETTEER, ROUTES_BY_ID, ROUTE_POINTS } from '@/lib/seed';
+import { GAZETTEER, ROUTES_BY_ID, ROUTE_POINTS } from '@/lib/seed';
 import { haversine } from '@/lib/geo';
 import type { DrivingEvent, FuelEvent, GazetteerEntry } from '@/types';
 
@@ -227,8 +227,8 @@ export function EventsView({ compact }: { compact?: boolean }) {
 }
 
 const FUEL_CLASS: Record<FuelEvent['classification'], { label: string; tone: 'green' | 'red' | 'blue' | 'slate' }> = {
-  refueling: { label: 'Točenje', tone: 'green' },
-  fuel_loss: { label: 'Mogući gubitak', tone: 'red' },
+  refueling: { label: 'Sipanje', tone: 'green' },
+  fuel_loss: { label: 'Istakanje', tone: 'red' },
   increase: { label: 'Povećanje', tone: 'blue' },
   consumption: { label: 'Potrošnja', tone: 'slate' },
 };
@@ -242,11 +242,13 @@ export function FuelView({ compact }: { compact?: boolean }) {
   const all = useScopedFuelEvents();
   const routes = useScopedRoutes();
   const lk = useLookups();
-  const [cls, setCls] = useState<'' | FuelEvent['classification']>('');
+  const [cls, setCls] = useState<'' | FuelEvent['classification'] | 'receipt'>('');
+  const checks = useChecks();
+  const receiptOf = useMemo(() => new Map(checks.fuel.filter((c) => c.fuelEvent).map((c) => [c.fuelEvent!.id, c])), [checks]);
   const [chartVehicle, setChartVehicle] = useState('');
   const from = startOfDay(parseISO(f.dateFrom)).getTime();
   const to = endOfDay(parseISO(f.dateTo)).getTime();
-  const rows = all.filter((e) => ids.has(e.vehicleId) && (!cls || e.classification === cls) && new Date(e.timestamp).getTime() >= from && new Date(e.timestamp).getTime() <= to);
+  const rows = all.filter((e) => ids.has(e.vehicleId) && (!cls || (cls === 'receipt' ? receiptOf.get(e.id)?.status === 'mismatch' : e.classification === cls)) && new Date(e.timestamp).getTime() >= from && new Date(e.timestamp).getTime() <= to);
   const vehicleOptions = Array.from(ids).map((id) => lk.vehicles.get(id)!).filter(Boolean).sort((a, b) => a.registration.localeCompare(b.registration));
   const cv = chartVehicle && ids.has(chartVehicle) ? chartVehicle : rows[0]?.vehicleId ?? vehicleOptions[0]?.id ?? '';
   const chart = useMemo(() => {
@@ -274,6 +276,20 @@ export function FuelView({ compact }: { compact?: boolean }) {
     { key: 'new', header: 'Posle', render: (e) => fmtL(e.newLevel), sortValue: (e) => e.newLevel, align: 'right', hideOnMobile: compact },
     { key: 'diff', header: 'Razlika', render: (e) => <span className={cn('font-semibold', e.difference > 0 ? 'text-emerald-600' : 'text-red-600')}>{fmtSigned(e.difference)} L</span>, sortValue: (e) => e.difference, align: 'right' },
     { key: 'cls', header: 'Klasifikacija', render: (e) => <Badge tone={FUEL_CLASS[e.classification].tone}>{FUEL_CLASS[e.classification].label}</Badge>, sortValue: (e) => e.classification },
+    {
+      key: 'rcpt',
+      header: 'Po računu',
+      render: (e) => {
+        const c = receiptOf.get(e.id);
+        if (!c) return <span className="text-quaternary">{e.difference > 0 ? 'nema računa' : '—'}</span>;
+        return c.status === 'mismatch'
+          ? <span className="inline-flex items-center gap-1.5 font-semibold text-warning-primary" title={`Račun ${c.tx.receiptNo} · ${c.tx.station}`}>{fmtL(c.tx.liters)} <Badge tone="amber">{fmtSigned(c.diff ?? 0)} L</Badge></span>
+          : <span title={`Račun ${c.tx.receiptNo} · ${c.tx.station}`}>{fmtL(c.tx.liters)} <span className="text-success-primary">✓</span></span>;
+      },
+      sortValue: (e) => receiptOf.get(e.id)?.diff ?? null,
+      align: 'right',
+      hideOnMobile: compact,
+    },
   ];
   const doExport = async (fmt: 'pdf' | 'xlsx' | 'csv') => {
     const name = await exportRows(
@@ -286,6 +302,8 @@ export function FuelView({ compact }: { compact?: boolean }) {
         { key: 'n', label: 'Novi nivo (L)', value: (e) => fmtNum(e.newLevel, 1) },
         { key: 'd', label: 'Razlika (L)', value: (e) => fmtSigned(e.difference) },
         { key: 'c', label: 'Klasifikacija', value: (e) => FUEL_CLASS[e.classification].label },
+        { key: 'r', label: 'Po računu (L)', value: (e) => (receiptOf.get(e.id) ? fmtNum(receiptOf.get(e.id)!.tx.liters, 1) : '') },
+        { key: 'rd', label: 'Odstupanje (L)', value: (e) => (receiptOf.get(e.id)?.diff != null ? fmtSigned(receiptOf.get(e.id)!.diff!) : '') },
       ],
       fmt,
       { title: 'Izveštaj o točenju i promenama goriva', subtitle: `Period: ${fmtDate(f.dateFrom)} – ${fmtDate(f.dateTo)}`, filename: 'gorivo' },
@@ -299,8 +317,9 @@ export function FuelView({ compact }: { compact?: boolean }) {
         <div className="ml-auto flex gap-2">
           <Select inputSize="sm" value={cls} onChange={(e) => setCls(e.target.value as typeof cls)} className="w-40!">
             <option value="">Sve promene</option>
-            <option value="refueling">Točenja</option>
-            <option value="fuel_loss">Mogući gubici</option>
+            <option value="refueling">Sipanja</option>
+            <option value="fuel_loss">Istakanja</option>
+            <option value="receipt">Odstupanje od računa</option>
           </Select>
           <ExportMenu onExport={doExport} />
         </div>
@@ -309,7 +328,8 @@ export function FuelView({ compact }: { compact?: boolean }) {
         items={[
           { label: 'Točenja', value: String(rows.filter((r) => r.difference > 0).length) },
           { label: 'Natočeno', value: fmtL(totalRefuel, 0) },
-          { label: 'Gubici', value: fmtL(totalLoss, 1) },
+          { label: 'Istočeno', value: fmtL(totalLoss, 1) },
+          { label: 'Odstupanja od računa', value: String(all.filter((e) => ids.has(e.vehicleId) && new Date(e.timestamp).getTime() >= from && new Date(e.timestamp).getTime() <= to && receiptOf.get(e.id)?.status === 'mismatch').length) },
           { label: 'Potrošeno', value: fmtL(consumed, 0) },
         ]}
       />
@@ -547,5 +567,6 @@ export function useSelectedRoute() {
   return useMemo(() => (id ? routes.find((r) => r.id === id) ?? null : null), [id, routes]);
 }
 
-export const routeEvents = (id: string) => EVENTS_BY_ROUTE[id] ?? [];
+export { routeEvents } from '@/hooks/useChecks';
+import { useChecks } from '@/hooks/useChecks';
 export { TrendingDown, TrendingUp };

@@ -1,7 +1,8 @@
 import { endOfDay, parseISO, startOfDay } from 'date-fns';
 import type { RouteFilters } from '@/store/ui';
 import type { EnrichedRoute } from './classification';
-import { EVENTS_BY_ROUTE, ROUTE_POINTS } from './seed';
+import { ROUTE_POINTS } from './seed';
+import { routeEvents } from '@/hooks/useChecks';
 import { pointInPolygon } from './geo';
 import { matches } from './format';
 import type { Geofence } from '@/types';
@@ -54,7 +55,7 @@ export function filterRoutes(
     if (minFuel !== null && r.fuelUsed < minFuel) return false;
     if (maxFuel !== null && r.fuelUsed > maxFuel) return false;
     if (f.eventTypes.length) {
-      const evs = EVENTS_BY_ROUTE[r.id] ?? [];
+      const evs = routeEvents(r.id);
       if (!evs.some((e) => f.eventTypes.includes(e.type))) return false;
     }
     if (gf) {

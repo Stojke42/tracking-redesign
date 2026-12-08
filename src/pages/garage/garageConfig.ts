@@ -42,17 +42,19 @@ export interface CategoryConfig {
   columns: string[];
 }
 
+export const TIRE_POSITIONS = ['PL', 'PD', 'ZL', 'ZD', 'ZL spolja', 'ZL unutra', 'ZD unutra', 'ZD spolja', 'Rezerva'];
+
 const F = (key: string, label: string, type: FieldDef['type'] = 'text', extra: Partial<FieldDef> = {}): FieldDef => ({ key, label, type, attr: true, ...extra });
 
 export const CATEGORIES: CategoryConfig[] = [
   {
-    id: 'tires', label: 'Gume', singular: 'Guma', icon: CircleDot, color: '#334155', description: 'Pojedinačne gume, pozicija i dubina šare', statuses: ['mounted', 'stored', 'stock'], assignTo: 'vehicle',
-    fields: [F('brand', 'Proizvođač', 'text', { required: true }), F('dimension', 'Dimenzija', 'text', { required: true }), F('position', 'Pozicija', 'select', { options: ['PL', 'PD', 'ZL', 'ZD', 'Rezerva'] }), F('season', 'Sezona', 'select', { options: ['Letnja', 'Zimska', 'Celogodišnja'] }), F('treadDepth', 'Dubina šare', 'number', { suffix: 'mm' }), F('km', 'Pređeno', 'number', { suffix: 'km' })],
+    id: 'tires', label: 'Gume', singular: 'Guma', icon: CircleDot, color: '#334155', description: 'Spisak svih guma – komplet, pozicija i dubina šare', statuses: ['mounted', 'stored', 'stock', 'disposed'], assignTo: 'vehicle',
+    fields: [F('brand', 'Proizvođač', 'text', { required: true }), F('dimension', 'Dimenzija', 'text', { required: true }), F('position', 'Pozicija', 'select', { options: TIRE_POSITIONS }), F('season', 'Sezona', 'select', { options: ['Letnja', 'Zimska', 'Celogodišnja'] }), F('treadDepth', 'Dubina šare', 'number', { suffix: 'mm' }), F('km', 'Pređeno', 'number', { suffix: 'km' })],
     columns: ['dimension', 'position', 'treadDepth'],
   },
   {
-    id: 'tire_sets', label: 'Kompleti guma', singular: 'Komplet guma', icon: Disc3, color: '#475569', description: 'Sezonski kompleti i lokacija skladištenja', statuses: ['mounted', 'stored'], assignTo: 'vehicle',
-    fields: [F('season', 'Sezona', 'select', { options: ['Letnja', 'Zimska'] }), F('brand', 'Proizvođač'), F('dimension', 'Dimenzija'), F('count', 'Broj komada', 'number'), F('storage', 'Lokacija skladištenja')],
+    id: 'tire_sets', label: 'Kompleti guma', singular: 'Komplet guma', icon: Disc3, color: '#475569', description: 'Setovi guma vezani za vozila – na vozilu je montiran najviše jedan komplet', statuses: ['mounted', 'stored'], assignTo: 'vehicle',
+    fields: [F('season', 'Oznaka', 'select', { options: ['Letnji', 'Zimski', 'Celogodišnji'], required: true }), F('brand', 'Proizvođač'), F('dimension', 'Dimenzija'), F('rims', 'Felne', 'select', { options: ['Alu felne', 'Čelične felne', 'Bez felni'] }), F('storage', 'Lokacija skladištenja')],
     columns: ['season', 'dimension', 'storage'],
   },
   {

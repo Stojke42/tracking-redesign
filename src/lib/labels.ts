@@ -14,6 +14,9 @@ import {
   Truck,
   Zap,
   type LucideIcon,
+  ReceiptText,
+  ShieldAlert,
+  TicketCheck,
 } from 'lucide-react';
 import type {
   AlertCategory,
@@ -73,10 +76,13 @@ export const EVENT_META: Record<EventType, { label: string; color: string; icon:
   harsh_braking: { label: 'Naglo kočenje', color: '#dc2626', icon: AlertOctagon },
   harsh_acceleration: { label: 'Naglo ubrzanje', color: '#f59e0b', icon: ArrowUpCircle },
   long_idle: { label: 'Dug rad u leru', color: '#8b5cf6', icon: Clock },
-  fuel_increase: { label: 'Povećanje goriva', color: '#10b981', icon: Fuel },
-  fuel_decrease: { label: 'Pad nivoa goriva', color: '#be123c', icon: Droplet },
+  fuel_increase: { label: 'Sipanje goriva', color: '#10b981', icon: Fuel },
+  fuel_decrease: { label: 'Istakanje goriva', color: '#be123c', icon: Droplet },
+  fuel_mismatch: { label: 'Odstupanje od računa', color: '#d97706', icon: ReceiptText },
   geofence_entry: { label: 'Ulazak u zonu', color: '#2b7fff', icon: LogIn },
   geofence_exit: { label: 'Izlazak iz zone', color: '#0891b2', icon: LogOut },
+  toll_pass: { label: 'Naplatna stanica (TAG)', color: '#0d9488', icon: TicketCheck },
+  toll_mismatch: { label: 'TAG van rute vozila', color: '#9333ea', icon: ShieldAlert },
 };
 
 export const EVENT_TYPES = Object.keys(EVENT_META) as EventType[];
@@ -103,6 +109,7 @@ export const DEVICE_STATUS: Record<DeviceStatus, { label: string; tone: 'green' 
   offline: { label: 'Offline', tone: 'red' },
   warning: { label: 'Upozorenje', tone: 'amber' },
   stock: { label: 'Na lageru', tone: 'slate' },
+  faulty: { label: 'U kvaru', tone: 'red' },
 };
 
 export const MAINTENANCE_CATEGORY_LABELS: Record<MaintenanceCategory, string> = {
@@ -155,6 +162,7 @@ export const INVENTORY_STATUS_LABELS: Record<string, { label: string; tone: 'gre
   mounted: { label: 'Montirano', tone: 'green' },
   stored: { label: 'Uskladišteno', tone: 'blue' },
   stock: { label: 'Na lageru', tone: 'slate' },
+  disposed: { label: 'Otpisano', tone: 'red' },
   blocked: { label: 'Blokirano', tone: 'red' },
   completed: { label: 'Završeno', tone: 'green' },
   open: { label: 'Prijavljeno', tone: 'red' },

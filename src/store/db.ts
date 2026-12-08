@@ -13,6 +13,7 @@ import { resolveUser, PASSWORD_RULES } from '@/lib/account';
 import { sha256 } from '@/lib/auth';
 import { computeScope } from '@/lib/scope';
 import { uid } from '@/lib/format';
+import { normalizeTires } from '@/lib/tires';
 import { useSession } from './session';
 import { toast } from './toast';
 
@@ -36,12 +37,18 @@ interface DbState {
   touched: string[];
   upsert: <K extends Collections>(key: K, item: ItemOf<K>, perm: Permission | null, log?: string) => boolean;
   remove: <K extends Collections>(key: K, id: string, perm: Permission | null, log?: string) => boolean;
+  /** Adds many new records at once (spreadsheet import); records outside the user's scope are skipped. Returns how many were added. */
+  importRecords: <K extends Collections>(key: K, items: ItemOf<K>[], perm: Permission, log: string) => number;
   patch: <K extends Collections>(key: K, id: string, partial: Partial<ItemOf<K>>, perm: Permission | null, log?: string) => boolean;
   moveVehicle: (vehicleId: string, groupId: string) => boolean;
   /** Deletes a group in one step: moves its vehicles, and removes it from employees, alarm rules and report templates. */
   deleteGroup: (groupId: string, targetGroupId: string | null) => boolean;
   /** Deletes a geofence and clears every reference to it (zone alarm rules, employees' home location). */
   deleteGeofence: (geofenceId: string) => boolean;
+  /** Mounts a tire set on its vehicle (demounting the one that was on) or demounts it. */
+  mountTireSet: (setId: string, mount: boolean) => boolean;
+  /** Moves tires into a set, or takes them out of any set (setId null → stock). */
+  moveTires: (tireIds: string[], setId: string | null) => boolean;
   assignDevice: (deviceId: string, vehicleId: string | null) => boolean;
   identifyDriver: (vehicleId: string, employeeId: string | null, method?: 'rfid' | 'default') => void;
   setRouteType: (routeId: string, type: RouteType | null) => boolean;
@@ -109,18 +116,38 @@ export const useDb = create<DbState>()(
         set((s) => {
           const arr = s.db[key] as unknown as { id: string }[];
           const exists = arr.some((x) => x.id === it.id);
-          const next = exists ? arr.map((x) => (x.id === it.id ? it : x)) : [it, ...arr];
+          let next = exists ? arr.map((x) => (x.id === it.id ? it : x)) : [it, ...arr];
+          if (key === 'inventory') next = normalizeTires(next as never, it.id, currentUser()?.name ?? '') as never;
           return { db: { ...s.db, [key]: next }, touched: addTouched(s.touched, [recordKey(key, it.id)]) };
         });
         if (logMsg) get().log(key, it.id, logMsg, (it.customerId as string) ?? null);
         return true;
+      },
+      importRecords: (key, items, perm, logMsg) => {
+        const all = items as unknown as ({ id: string } & Record<string, unknown>)[];
+        const ok = all.filter((it) => guard(perm, { ...scopeOptsFor(key, it), silent: true }));
+        if (!ok.length) {
+          if (all[0]) guard(perm, scopeOptsFor(key, all[0]));
+          return 0;
+        }
+        set((s) => ({
+          db: { ...s.db, [key]: [...ok, ...(s.db[key] as unknown as { id: string }[])] },
+          touched: addTouched(s.touched, ok.map((it) => recordKey(key, it.id))),
+        }));
+        const customers = [...new Set(ok.map((it) => it.customerId as string))];
+        get().log(key, ok[0].id, `${logMsg} (${ok.length})`, customers.length === 1 ? customers[0] : null);
+        return ok.length;
       },
       remove: (key, id, perm, logMsg) => {
         const arr = get().db[key] as unknown as ({ id: string } & Record<string, unknown>)[];
         const it = arr.find((x) => x.id === id);
         if (!it) return false;
         if (perm && !guard(perm, scopeOptsFor(key, it))) return false;
-        set((s) => ({ db: { ...s.db, [key]: (s.db[key] as unknown as { id: string }[]).filter((x) => x.id !== id) } }));
+        set((s) => {
+          let next = (s.db[key] as unknown as { id: string }[]).filter((x) => x.id !== id);
+          if (key === 'inventory') next = normalizeTires(next as never) as never;
+          return { db: { ...s.db, [key]: next } };
+        });
         if (logMsg) get().log(key, id, logMsg, (it.customerId as string) ?? null);
         return true;
       },
@@ -200,6 +227,46 @@ export const useDb = create<DbState>()(
           },
         }));
         get().log('geofences', geofenceId, `Obrisana specijalna lokacija „${gf.name}”`, gf.customerId);
+        return true;
+      },
+
+      mountTireSet: (setId, mount) => {
+        const set = get().db.inventory.find((i) => i.id === setId && i.category === 'tire_sets');
+        if (!set) return false;
+        if (mount && !set.vehicleId) { toast.error('Komplet nije vezan za vozilo', 'Najpre povežite komplet sa vozilom.'); return false; }
+        if (!guard('garage.manage', { customerId: set.customerId, ...(set.vehicleId ? { vehicleId: set.vehicleId } : {}) })) return false;
+        const db = get().db;
+        const reg = db.vehicles.find((v) => v.id === set.vehicleId)?.registration ?? '';
+        const prev = mount ? db.inventory.find((i) => i.category === 'tire_sets' && i.status === 'mounted' && i.vehicleId === set.vehicleId && i.id !== set.id) : null;
+        const now = new Date().toISOString();
+        const user = currentUser()?.name ?? '';
+        const next = {
+          ...set,
+          status: mount ? 'mounted' : 'stored',
+          attributes: mount ? { ...set.attributes, storage: '' } : set.attributes,
+          history: [...set.history, { date: now, action: mount ? ('mounted' as const) : ('demounted' as const), vehicleId: set.vehicleId, note: mount ? `Montiran na vozilo ${reg}` : `Demontiran sa vozila ${reg}`, user }],
+        };
+        get().upsert('inventory', next, null, mount ? `Komplet „${set.name}” montiran na ${reg}${prev ? ` (demontiran „${prev.name}”)` : ''}` : `Komplet „${set.name}” demontiran sa ${reg}`);
+        return true;
+      },
+
+      moveTires: (tireIds, setId) => {
+        const db = get().db;
+        const ts = setId ? db.inventory.find((i) => i.id === setId && i.category === 'tire_sets') : null;
+        if (setId && !ts) return false;
+        if (!guard('garage.manage', ts ? { customerId: ts.customerId } : {})) return false;
+        const ids = new Set(tireIds);
+        const now = new Date().toISOString();
+        const user = currentUser()?.name ?? '';
+        const nameOf = (id: string | null | undefined) => db.inventory.find((i) => i.id === id)?.name ?? '';
+        const inv = db.inventory.map((i) => {
+          if (!ids.has(i.id) || i.category !== 'tires' || (i.setId ?? null) === setId) return i;
+          const note = setId ? `Premeštena u komplet „${ts!.name}”` : `Izvađena iz kompleta „${nameOf(i.setId)}” – na lager`;
+          return { ...i, setId, status: setId ? i.status : i.status === 'disposed' ? 'disposed' : 'stock', history: [...i.history, { date: now, action: setId ? ('assigned' as const) : ('unassigned' as const), vehicleId: ts?.vehicleId ?? null, note, user }] };
+        });
+        const keys = inv.filter((i, n) => i !== db.inventory[n]).map((i) => recordKey('inventory', i.id));
+        set((s) => ({ db: { ...s.db, inventory: normalizeTires(inv, undefined, user) }, touched: addTouched(s.touched, keys) }));
+        get().log('inventory', setId ?? tireIds[0], setId ? `${tireIds.length} gum(a) premešteno u komplet „${ts!.name}”` : `${tireIds.length} gum(a) vraćeno na lager`, ts?.customerId ?? null);
         return true;
       },
 
@@ -338,11 +405,14 @@ export const useDb = create<DbState>()(
     }),
     {
       name: 'stfleet-db-v2',
-      version: 2,
+      version: 5,
       // v2: add records introduced later in the seed (e.g. Nikola's employee record, vehicle and RFID card)
+      // v3: tires are listed individually and grouped into sets – old seed tires/sets are replaced
+      // v4: purchase prices / inspection costs on seed inventory, GPS devices on stock and in repair
+      // v5: employees' working hours
       migrate: (persisted, version) => {
         const p = persisted as Partial<DbState> | undefined;
-        if (!p?.db || version >= 2) return p as DbState;
+        if (!p?.db || version >= 5) return p as DbState;
         // seed is dated to today; align it with the persisted data day (merge shifts everything afterwards)
         const seed = p.dataDay ? shiftDb(createSeedDb(), differenceInCalendarDays(new Date(p.dataDay), new Date(todayKey()))) : createSeedDb();
         const add = <T,>(cur: T[] = [], fresh: T[], key: (x: T) => string) => {
@@ -352,9 +422,23 @@ export const useDb = create<DbState>()(
         const db = p.db;
         const byId = (x: { id: string }) => x.id;
         db.employees = add(db.employees, seed.employees, byId);
+        if (version < 5) {
+          const ws = new Map(seed.employees.map((e) => [e.id, e.workSchedule]));
+          db.employees = db.employees.map((e) => (e.workSchedule === undefined ? { ...e, workSchedule: ws.get(e.id) ?? null } : e));
+        }
         db.vehicles = add(db.vehicles, seed.vehicles, byId);
         db.gpsDevices = add(db.gpsDevices, seed.gpsDevices, byId);
-        db.inventory = add(db.inventory, seed.inventory, byId);
+        if (version < 3) db.inventory = (db.inventory ?? []).filter((i) => !((i.category === 'tires' || i.category === 'tire_sets') && /^i\d+$/.test(i.id)));
+        db.inventory = normalizeTires(add(db.inventory, seed.inventory, byId));
+        if (version < 4) {
+          const fresh = new Map(seed.inventory.map((i) => [i.id, i]));
+          db.inventory = db.inventory.map((i) => {
+            const f = fresh.get(i.id);
+            if (!f) return i;
+            const missing = Object.fromEntries(Object.entries(f.attributes).filter(([k]) => !(k in i.attributes)));
+            return Object.keys(missing).length ? { ...i, attributes: { ...i.attributes, ...missing } } : i;
+          });
+        }
         db.driverIdentifications = add(db.driverIdentifications, seed.driverIdentifications, (x) => x.vehicleId);
         return p as DbState;
       },

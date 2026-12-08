@@ -253,7 +253,10 @@ function NotificationCenter() {
                 key={n.id}
                 onClick={() => {
                   markRead([n.id]);
-                  if (scope.can('alerts.view')) {
+                  if (n.link) {
+                    nav(n.link);
+                    close();
+                  } else if (scope.can('alerts.view')) {
                     nav('/alerts?tab=history');
                     close();
                   }

@@ -30,7 +30,7 @@ export function TrackingPage() {
   // Live positions arrive just after the first render; the map must fit once they exist, not only when the selection changes.
   const hasPositions = Object.keys(positions).length > 0;
   const fitPoints = useMemo<LatLng[]>(() => {
-    if (route) return (ROUTE_POINTS[route.id] ?? []).map((p) => [p[1], p[2]] as LatLng);
+    if (route) return [...(ROUTE_POINTS[route.id] ?? []).map((p) => [p[1], p[2]] as LatLng), ...routeEvents(route.id).filter((e) => e.type === 'toll_mismatch' || e.type === 'fuel_mismatch').map((e) => [e.lat, e.lng] as LatLng)];
     if (ui.highlightRouteIds.length) return ui.highlightRouteIds.flatMap((id) => (ROUTE_POINTS[id] ?? []).filter((_, i) => i % 4 === 0).map((p) => [p[1], p[2]] as LatLng));
     if (ui.highlightPoint) return [[ui.highlightPoint.lat, ui.highlightPoint.lng]];
     return shown.map((v) => positions[v.id]).filter(Boolean).filter((l) => l.state !== 'nogps').map((l) => [l.lat, l.lng] as LatLng);
@@ -173,7 +173,7 @@ export function TrackingPage() {
             onClick={(v) => ui.set({ focusVehicleId: v.id, popupVehicleId: null })}
             popup={(v, live) => <VehicleInfoPopup v={v} live={live} />}
           />
-          <FitBounds points={fitPoints} nonce={fitKey} padding={route ? [80, 80] : [70, 70]} maxZoom={route ? 15 : 12} />
+          <FitBounds points={fitPoints} nonce={fitKey} padding={route ? [80, 150] : [70, 70]} maxZoom={route ? 15 : 12} />
           <FlyTo to={focus ? [focus.lat, focus.lng] : null} nonce={`${ui.focusVehicleId}|${ui.popupVehicleId}`} />
         </FleetMap>
       </div>

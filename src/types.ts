@@ -87,6 +87,15 @@ export interface Employee {
   hiredAt: string;
   address: string;
   birthDate: string;
+  /** Working hours; events outside them (zone entries, trips) are marked. */
+  workSchedule?: WorkSchedule | null;
+}
+
+export interface WorkSchedule {
+  /** ISO weekdays: 1 = Monday … 7 = Sunday */
+  days: number[];
+  from: string;
+  to: string;
 }
 
 export interface Group {
@@ -127,7 +136,7 @@ export interface Vehicle {
   notes: string;
 }
 
-export type DeviceStatus = 'online' | 'offline' | 'warning' | 'stock';
+export type DeviceStatus = 'online' | 'offline' | 'warning' | 'stock' | 'faulty';
 
 export interface GpsDevice {
   id: string;
@@ -197,7 +206,10 @@ export type EventType =
   | 'fuel_increase'
   | 'fuel_decrease'
   | 'geofence_entry'
-  | 'geofence_exit';
+  | 'geofence_exit'
+  | 'toll_pass'
+  | 'toll_mismatch'
+  | 'fuel_mismatch';
 
 export type Severity = 'low' | 'medium' | 'high';
 
@@ -218,6 +230,46 @@ export interface DrivingEvent {
   description: string;
   pointIndex: number;
   geofenceId?: string;
+  /** Derived events: the toll pass / fuel transaction they come from. */
+  refId?: string;
+}
+
+/** A read of a TAG device at a toll station, as reported by the toll operator. */
+export interface TollPass {
+  id: string;
+  tagId: string;
+  tagNumber: string;
+  provider: string;
+  station: string;
+  kind: 'entry' | 'exit';
+  entryStation: string | null;
+  distanceKm: number | null;
+  timestamp: string;
+  lat: number;
+  lng: number;
+  amount: number;
+  currency: string;
+  category: string;
+}
+
+/** A fuel card transaction (receipt), as delivered by the card issuer's API. */
+export interface FuelTransaction {
+  id: string;
+  cardId: string;
+  cardNumber: string;
+  provider: string;
+  vehicleId: string;
+  customerId: string;
+  timestamp: string;
+  station: string;
+  address: string;
+  lat: number | null;
+  lng: number | null;
+  product: string;
+  liters: number;
+  pricePerLiter: number;
+  amount: number;
+  receiptNo: string;
 }
 
 export interface FuelEvent {
@@ -264,7 +316,7 @@ export type InventoryCategory =
 
 export interface InventoryHistory {
   date: string;
-  action: 'assigned' | 'unassigned' | 'created' | 'updated';
+  action: 'assigned' | 'unassigned' | 'created' | 'updated' | 'mounted' | 'demounted';
   vehicleId: string | null;
   note: string;
   user: string;
@@ -281,6 +333,8 @@ export interface InventoryItem {
   status: string;
   validUntil: string | null;
   attributes: Record<string, string | number | null>;
+  /** Tires only: the tire set (komplet) this tire belongs to. */
+  setId?: string | null;
   history: InventoryHistory[];
   createdAt: string;
 }
@@ -344,6 +398,8 @@ export interface AlertRule {
   channels: ('email' | 'sms')[];
   recipients: string[];
   geofenceId?: string | null;
+  /** Zone alarms: only when the driver is outside working hours. */
+  outsideWorkHoursOnly?: boolean;
   createdAt: string;
 }
 
@@ -363,6 +419,8 @@ export interface NotificationRecord {
   recipients: string[];
   status: 'delivered' | 'failed' | 'pending';
   read: boolean;
+  /** In-app page the notification opens. */
+  link?: string;
 }
 
 export type ReportDataset = 'routes' | 'events' | 'fuel' | 'maintenance';

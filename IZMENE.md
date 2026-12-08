@@ -60,3 +60,58 @@ Demo nalozi su u `KORISNICKI-NALOZI.md`.
 - Backend i prava prijava (podaci su i dalje u localStorage).
 - Uloga `customer_admin` ima pristup Podešavanjima: poslovna odluka.
 - Ikone su i dalje lucide; raspored stranica nije menjan (samo stil).
+
+## Gume i kompleti guma
+
+- **Spisak guma** (Garaža → Gume): svaka guma je zaseban zapis (DOT, dimenzija, pozicija, sezona, dubina šare, pređeni km).
+  Guma pripada najviše jednom kompletu; bez kompleta je „Na lageru” ili „Otpisano”. Više guma se može odjednom premestiti u komplet.
+- **Kompleti guma** (Garaža → Kompleti guma): set od 1 do N guma, sa oznakom **Letnji / Zimski / Celogodišnji**.
+  Komplet se vezuje za vozilo; **na jednom vozilu može biti montiran samo jedan komplet** – montiranjem novog, prethodni se
+  automatski demontira (uz potvrdu i zapis u istoriji). Gume u kompletu preuzimaju vozilo i status montaže od kompleta.
+- Kartica **Gume** na vozilu prikazuje montirani komplet, demontirane komplete vezane za vozilo i sve njihove gume.
+- Pravilo „jedan montiran komplet po vozilu” se proverava u store-u (`src/lib/tires.ts`), pa važi i kroz obične forme.
+- Postojeći podaci u pregledaču se automatski migriraju (persist verzija 3).
+
+## TAG prolazi, gorivo po računu, troškovi i rokovi
+
+- **TAG uređaji – prolazi kroz naplatne stanice** (`src/data/toll-passes.json`, kao da stižu od operatera putarine):
+  svako očitavanje (ulaz/izlaz, stanica, iznos) upoređuje se sa GPS pozicijom vozila na koje je TAG zadužen.
+  Prolazi se vide na mapi među događajima („Naplatna stanica (TAG)”).
+- **TAG premešten bez evidencije:** ako zaduženo vozilo prema GPS-u nije bilo na naplatnoj stanici, ceo prolaz
+  (ulaz + izlaz) označava se kao „TAG van rute vozila”, pravi se obaveštenje, a događaj se prikazuje na mapi tog vozila.
+  Sistem iz GPS-a pronalazi i vozilo koje je stvarno prošlo stanicu (u podacima: TAG vozila BT-215-AC je u NS-622-CG).
+  Evidentirano premeštanje (dodela TAG-a drugom vozilu u Garaži) uklanja upozorenje.
+- **Gorivo:** sipanje i istakanje su na mapi među događajima. Transakcije gorivnih kartica (`src/data/fuel-transactions.json`,
+  zamena za API izdavaoca) porede se sa senzorom nivoa goriva: račun sa više litara nego što je ušlo u rezervoar
+  i zaduženje kartice bez točenja → događaj „Odstupanje od računa” na mapi + obaveštenje. Izveštaj o gorivu ima kolonu „Po računu”.
+- **Troškovi po stranicama Garaže:** gume, kompleti, TAG (putarina), gorivne kartice, osiguranje, servisi, kvarovi,
+  prva pomoć, PP aparati i brendiranje imaju grafikon potrošnje (12 meseci / 30 dana), ukupno, prosek i vozila sa najvećim troškom.
+- **Dashboard – Rokovi i isticanja:** izbor meseca i broj stavki koje tada ističu (prva pomoć, PP pregledi, polise, TAG, kartice, registracija).
+- **GPS uređaji po modelu:** grafikon i tabela – funkcioniše, u kvaru, ugrađeno, na lageru (novi status „U kvaru”).
+- Persist verzija 4: postojeći podaci u pregledaču dobijaju nove cene i uređaje automatski.
+
+## Zone i radno vreme zaposlenih
+
+- **Broj vozila u zoni:** spisak specijalnih lokacija i mapa prikazuju koliko vozila je trenutno u svakoj zoni
+  (oznaka sa brojem na sredini zone), a zaglavlje ukupno „N vozila trenutno u zonama”. Detalj zone ima listu
+  „Trenutno u zoni” sa vozačem i oznakom da li je u radnom vremenu.
+- **Radno vreme zaposlenih:** u spisku zaposlenih je nova kolona „Radno vreme” (npr. „Pon–Pet 07:00–15:00”, „Sada na poslu” /
+  „Van radnog vremena”) i filter po tome. U formi zaposlenog je kartica „Radno vreme” (radni dani, početak, kraj; podržane i noćne smene).
+  Radno vreme se vidi i na profilu zaposlenog.
+- **Detekcija:** ulasci/izlasci iz zone i događaji na mapi van radnog vremena vozača dobijaju oznaku „Van radnog vremena”.
+  Alarm za zonu može se ograničiti opcijom „Samo van radnog vremena vozača”.
+- Persist verzija 5: postojeći zaposleni u pregledaču dobijaju radno vreme iz početnih podataka.
+
+## Uvoz vozila i GPS uređaja iz tabele
+
+- Dugme **„Uvoz iz tabele”** kod vozila (Garaža → Vozila) i kod GPS uređaja (GPS uređaji i Garaža → GPS uređaji).
+- Podržani su **Excel (.xlsx)** i **CSV** (razdvojeno sa `;`, `,` ili tabom). Fajl se bira klikom ili prevlačenjem.
+  Sistem sam pronalazi red sa nazivima kolona (može biti i ispod naslova), redosled kolona nije bitan,
+  prepoznaje i uobičajene varijante naziva (npr. „Marka” = „Proizvođač”, „Tablice” = „Registracija”), a nepoznate kolone zanemaruje.
+- **„Preuzmi šablon (.xlsx)”** daje praznu tabelu sa svim kolonama i primerom.
+- Pre uvoza se vidi **pregled svakog reda**: spremno za uvoz, napomena (npr. vozač nije pronađen) ili greška
+  (postojeća registracija/IMEI, duplikat u tabeli, neispravan VIN, broj ili datum, nepoznata grupa/klijent). Uvoze se samo ispravni redovi.
+- Vozila: podrazumevana grupa za redove bez kolone „Grupa”, vozač po imenu ili emailu, a kolona „IMEI GPS uređaja” ugrađuje uređaj sa lagera.
+- GPS uređaji: podrazumevani klijent, kolona „Registracija vozila” odmah ugrađuje uređaj (prethodni uređaj vozila se vraća na lager),
+  status „Na lageru” ili „U kvaru”.
+- Uvoz poštuje dozvole i opseg korisnika i beleži se u istoriji izmena.

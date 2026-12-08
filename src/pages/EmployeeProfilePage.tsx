@@ -14,6 +14,7 @@ import { ROLE_LABELS, ROUTE_TYPE_LABELS, ROUTE_TYPE_TONE } from '@/lib/labels';
 import { PERMISSION_LABELS, permissionsFor } from '@/lib/permissions';
 import { fmtDate, fmtDateTime, fmtKm, fmtNum } from '@/lib/format';
 import { EVENTS_BY_ROUTE } from '@/lib/seed';
+import { fmtSchedule } from '@/lib/workHours';
 import { DEMO_USERS } from '@/lib/seed';
 
 export function EmployeeProfilePage() {
@@ -73,7 +74,7 @@ export function EmployeeProfilePage() {
       <div className="grid gap-5 xl:grid-cols-3">
         <Card className="xl:col-span-2">
           <CardHeader title="Lični podaci i zaposlenje" icon={IdCard} />
-          <KeyValue cols={3} items={[{ label: 'Email', value: e.email }, { label: 'Telefon', value: e.phone }, { label: 'Adresa', value: e.address || '—' }, { label: 'Datum rođenja', value: fmtDate(e.birthDate) }, { label: 'Zaposlen od', value: fmtDate(e.hiredAt) }, { label: 'Vozačke kategorije', value: e.licenseCategories.join(', ') }]} />
+          <KeyValue cols={3} items={[{ label: 'Email', value: e.email }, { label: 'Telefon', value: e.phone }, { label: 'Adresa', value: e.address || '—' }, { label: 'Datum rođenja', value: fmtDate(e.birthDate) }, { label: 'Zaposlen od', value: fmtDate(e.hiredAt) }, { label: 'Vozačke kategorije', value: e.licenseCategories.join(', ') }, { label: 'Radno vreme', value: fmtSchedule(e.workSchedule) }]} />
         </Card>
         <Card>
           <CardHeader title="Statistika vožnje" subtitle="Poslednjih 8 dana" icon={RouteIcon} />

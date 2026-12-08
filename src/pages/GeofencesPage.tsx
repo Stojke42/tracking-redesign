@@ -15,6 +15,7 @@ import { fmtDateTime, fmtNum, matches, uid } from '@/lib/format';
 import { ROUTE_POINTS } from '@/lib/seed';
 import { geoClassOf } from '@/lib/classification';
 import type { Geofence, GeofenceType } from '@/types';
+import { fmtSchedule, isWithinWork } from '@/lib/workHours';
 import { presetRange } from '@/components/ui/forms';
 
 export function GeofencesPage() {
@@ -30,6 +31,8 @@ export function GeofencesPage() {
   const sel = scope.geofences.find((g) => g.id === selId) ?? null;
   const canManage = scope.can('geofences.manage');
   const inside = (g: Geofence) => scope.vehicles.filter((v) => scope.trackableVehicleIds.has(v.id) && positions[v.id] && pointInPolygon([positions[v.id].lat, positions[v.id].lng], g.polygon));
+  const counts = Object.fromEntries(scope.geofences.map((g) => [g.id, inside(g).length]));
+  const inZones = new Set(scope.geofences.flatMap((g) => inside(g).map((v) => v.id))).size;
   const fitPts: LatLng[] = sel ? sel.polygon : list.flatMap((g) => g.polygon);
 
   return (
@@ -39,7 +42,7 @@ export function GeofencesPage() {
           <div className="mb-3 flex items-center justify-between">
             <div>
               <h1 className="text-base font-semibold text-primary">Specijalne lokacije</h1>
-              <p className="text-xs text-slate-400">{scope.geofences.length} geozona · poligoni na mapi</p>
+              <p className="text-xs text-slate-400">{scope.geofences.length} geozona · <b className="font-semibold text-secondary">{inZones}</b> vozila trenutno u zonama</p>
             </div>
             {canManage && <Button size="sm" variant="primary" icon={Plus} onClick={() => setEdit('new')}>Nova</Button>}
           </div>
@@ -63,7 +66,7 @@ export function GeofencesPage() {
                     <div className="truncate text-sm font-semibold text-primary">{g.name}</div>
                     <div className="truncate text-xs text-slate-500">{GEOFENCE_META[g.type].label} · {g.address}</div>
                   </div>
-                  {n > 0 && <Badge tone="green" icon={Truck}>{n}</Badge>}
+                  <Badge tone={n > 0 ? 'green' : 'slate'} icon={Truck} className={n > 0 ? '' : 'opacity-60'}>{n}</Badge>
                 </button>
               </li>
             );
@@ -72,7 +75,7 @@ export function GeofencesPage() {
       </aside>
       <div className="relative min-h-[360px] flex-1">
         <FleetMap toggles={['labels']} onFit={() => setSelId(null)}>
-          <GeofenceLayer geofences={list} activeId={selId} onClick={(g) => setSelId(g.id)} />
+          <GeofenceLayer geofences={list} activeId={selId} onClick={(g) => setSelId(g.id)} counts={counts} />
           <VehicleMarkers vehicles={scope.vehicles.filter((v) => scope.trackableVehicleIds.has(v.id))} positions={positions} showLabels={false} />
           <FitBounds points={fitPts} nonce={`${selId}|${list.length}|${type}`} maxZoom={16} />
         </FleetMap>
@@ -108,7 +111,7 @@ function GeofenceDetailCard({ g, insideNow, onClose, onEdit, onDelete, empName, 
   const setUi = useUi((s) => s.set);
   const stats = useMemo(() => {
     let through = 0, start = 0, end = 0;
-    const transitions: { routeId: string; vehicleId: string; type: 'in' | 'out'; t: number }[] = [];
+    const transitions: { routeId: string; vehicleId: string; driverId: string | null; type: 'in' | 'out'; t: number }[] = [];
     for (const r of routes) {
       const pts = ROUTE_POINTS[r.id];
       if (!pts) continue;
@@ -117,7 +120,7 @@ function GeofenceDetailCard({ g, insideNow, onClose, onEdit, onDelete, empName, 
       const st = new Date(r.start).getTime();
       for (let i = 1; i < pts.length; i++) {
         const ins = pointInPolygon([pts[i][1], pts[i][2]], g.polygon);
-        if (ins !== prev) transitions.push({ routeId: r.id, vehicleId: r.vehicleId, type: ins ? 'in' : 'out', t: st + pts[i][0] * 1000 });
+        if (ins !== prev) transitions.push({ routeId: r.id, vehicleId: r.vehicleId, driverId: r.driverId, type: ins ? 'in' : 'out', t: st + pts[i][0] * 1000 });
         any = any || ins;
         prev = ins;
       }
@@ -135,6 +138,10 @@ function GeofenceDetailCard({ g, insideNow, onClose, onEdit, onDelete, empName, 
     nav('/reports');
   };
   const cls = geoClassOf(g.type);
+  const idents = useDb((s) => s.db.driverIdentifications);
+  const driverNow = (vid: string) => idents.find((i) => i.vehicleId === vid)?.activeDriverId ?? lk.vehicles.get(vid)?.defaultDriverId ?? null;
+  const outside = (driverId: string | null, t: number) => (driverId ? isWithinWork(lk.employees.get(driverId)?.workSchedule, t) === false : false);
+  const outsideCount = stats.transitions.filter((t) => t.type === 'in' && outside(t.driverId, t.t)).length;
   return (
     <div className="absolute bottom-3 left-3 right-3 z-600 max-h-[70%] animate-pop overflow-y-auto rounded-xl border border-slate-200/80 bg-white shadow-lg dark:border-slate-700 dark:bg-slate-900 md:bottom-auto md:left-auto md:right-16 md:top-3 md:w-[380px]">
       <div className="flex items-start gap-3 border-b border-slate-100 p-4 dark:border-slate-800">
@@ -164,17 +171,40 @@ function GeofenceDetailCard({ g, insideNow, onClose, onEdit, onDelete, empName, 
         </div>
         {g.description && <p className="text-sm text-tertiary">{g.description}</p>}
         <div>
-          <div className="mb-1.5 text-xs font-semibold uppercase tracking-wider text-slate-400">Trenutno u zoni ({insideNow.length})</div>
-          <div className="flex flex-wrap gap-1">{insideNow.length ? insideNow.map((v) => <Badge key={v.id} tone="green">{v.registration}</Badge>) : <span className="text-xs text-slate-400">Nema vozila u zoni</span>}</div>
+          <div className="mb-1.5 flex items-baseline justify-between">
+            <span className="text-xs font-semibold uppercase tracking-wider text-slate-400">Trenutno u zoni</span>
+            <span className="text-lg font-semibold text-primary">{insideNow.length} <span className="text-xs font-normal text-tertiary">vozila</span></span>
+          </div>
+          {insideNow.length ? (
+            <ul className="space-y-1">
+              {insideNow.map((v) => {
+                const d = driverNow(v.id);
+                const w = d ? isWithinWork(lk.employees.get(d)?.workSchedule, Date.now()) : null;
+                return (
+                  <li key={v.id} className="flex items-center gap-2 text-xs">
+                    <Badge tone="green">{v.registration}</Badge>
+                    <span className="min-w-0 flex-1 truncate text-secondary" title={d ? fmtSchedule(lk.employees.get(d)?.workSchedule) : undefined}>{d ? empName(d) : 'Vozač nije identifikovan'}</span>
+                    {w !== null && <Badge tone={w ? 'slate' : 'amber'}>{w ? 'u radnom vremenu' : 'van radnog vremena'}</Badge>}
+                  </li>
+                );
+              })}
+            </ul>
+          ) : (
+            <span className="text-xs text-slate-400">Nema vozila u zoni</span>
+          )}
         </div>
         <div>
-          <div className="mb-1.5 text-xs font-semibold uppercase tracking-wider text-slate-400">Ulasci i izlasci</div>
+          <div className="mb-1.5 flex items-baseline justify-between text-xs">
+            <span className="font-semibold uppercase tracking-wider text-slate-400">Ulasci i izlasci</span>
+            {outsideCount > 0 && <span className="font-medium text-warning-primary">{outsideCount} ulazaka van radnog vremena</span>}
+          </div>
           <ul className="max-h-40 space-y-1 overflow-y-auto">
             {stats.transitions.slice(0, 20).map((t, i) => (
               <li key={i} className="flex items-center gap-2 text-xs">
                 {t.type === 'in' ? <LogIn size={13} className="text-brand-600" /> : <LogOut size={13} className="text-cyan-600" />}
                 <b className="w-20">{lk.reg(t.vehicleId)}</b>
                 <span className="text-slate-500">{t.type === 'in' ? 'ulazak' : 'izlazak'}</span>
+                {outside(t.driverId, t.t) && <Badge tone="amber" className="px-1! py-0!" >van radnog vremena</Badge>}
                 <span className="ml-auto tabular-nums text-slate-400">{fmtDateTime(t.t)}</span>
               </li>
             ))}

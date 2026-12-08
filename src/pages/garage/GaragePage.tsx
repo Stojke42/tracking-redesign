@@ -1,13 +1,16 @@
 import { useMemo, useState } from 'react';
 import { NavLink, useNavigate, useParams } from 'react-router-dom';
-import { AlertTriangle, CalendarClock, ChevronRight, Plus, Warehouse } from 'lucide-react';
+import { AlertTriangle, CalendarClock, ChevronRight, FileSpreadsheet, Plus, Warehouse } from 'lucide-react';
 import { Badge, Button, Card, CardHeader, DataTable, Drawer, PageHeader, Select, StatCard, cn, type Column } from '@/components/ui';
 import { PageContainer } from '@/components/layout/AppShell';
 import { useLookups, useScope } from '@/hooks/useScope';
 import { useLive } from '@/store/live';
 import { CATEGORIES, CATEGORY_BY_ID, GPS_CATEGORY, VEHICLES_CATEGORY } from './garageConfig';
 import { InventoryList, ValidityCell } from '@/components/forms/InventoryComponents';
+import { TireSetsView, TiresList } from '@/components/forms/TireComponents';
+import { CostStats, FuelTransactionsPanel, GpsModelChart, TollPassesPanel, hasCostStats } from '@/components/garage/GarageStats';
 import { VehicleFormModal } from '@/components/forms/VehicleForm';
+import { DeviceImportModal, VehicleImportModal } from '@/components/forms/ImportDialogs';
 import { DeviceTable } from '../admin/DevicesPage';
 import { DeviceDetail } from '@/components/telemetry/DeviceComponents';
 import { VehicleStatusBadge } from '@/components/tracking/VehicleTree';
@@ -108,7 +111,10 @@ function CategoryPage({ id }: { id: InventoryCategory }) {
   return (
     <PageContainer>
       <PageHeader icon={cfg.icon} title={cfg.label} subtitle={cfg.description} breadcrumb="Garaža" />
-      <InventoryList category={id} />
+      {id === 'toll_tags' && <TollPassesPanel />}
+      {id === 'fuel_cards' && <FuelTransactionsPanel />}
+      {hasCostStats(id) && <CostStats key={id} category={id} />}
+      {id === 'tires' ? <TiresList /> : id === 'tire_sets' ? <TireSetsView /> : <InventoryList category={id} />}
     </PageContainer>
   );
 }
@@ -116,10 +122,13 @@ function CategoryPage({ id }: { id: InventoryCategory }) {
 function GpsList() {
   const scope = useScope();
   const [openId, setOpenId] = useState<string | null>(null);
+  const [importing, setImporting] = useState(false);
   const open = scope.devices.find((d) => d.id === openId) ?? null;
   return (
     <PageContainer>
-      <PageHeader icon={GPS_CATEGORY.icon} title="GPS uređaji" subtitle="Vidljivo samo ovlašćenim korisnicima" breadcrumb="Garaža" />
+      <PageHeader icon={GPS_CATEGORY.icon} title="GPS uređaji" subtitle="Vidljivo samo ovlašćenim korisnicima" breadcrumb="Garaža" actions={scope.can('devices.manage') && <Button variant="outline" icon={FileSpreadsheet} onClick={() => setImporting(true)}>Uvoz iz tabele</Button>} />
+      <DeviceImportModal open={importing} onClose={() => setImporting(false)} />
+      <GpsModelChart />
       <DeviceTable devices={scope.devices} onOpen={(d) => setOpenId(d.id)} selectedId={openId} />
       <Drawer open={!!open} onClose={() => setOpenId(null)} title="Detalji GPS uređaja" width="lg">{open && <DeviceDetail device={open} />}</Drawer>
     </PageContainer>
@@ -132,6 +141,7 @@ function VehiclesList() {
   const nav = useNavigate();
   const positions = useLive((s) => s.positions);
   const [create, setCreate] = useState(false);
+  const [importing, setImporting] = useState(false);
   const [group, setGroup] = useState('');
   const rows = scope.vehicles.filter((v) => !group || v.groupId === group);
   const cols: Column<Vehicle>[] = [
@@ -162,7 +172,15 @@ function VehiclesList() {
   ];
   return (
     <PageContainer>
-      <PageHeader icon={VEHICLES_CATEGORY.icon} title="Vozila" subtitle={`${scope.vehicles.length} vozila u vašem opsegu`} breadcrumb="Garaža" actions={scope.can('vehicles.edit') && <Button variant="primary" icon={Plus} onClick={() => setCreate(true)}>Novo vozilo</Button>} />
+      <PageHeader icon={VEHICLES_CATEGORY.icon} title="Vozila" subtitle={`${scope.vehicles.length} vozila u vašem opsegu`} breadcrumb="Garaža" actions={
+          scope.can('vehicles.edit') && (
+            <>
+              <Button variant="outline" icon={FileSpreadsheet} onClick={() => setImporting(true)}>Uvoz iz tabele</Button>
+              <Button variant="primary" icon={Plus} onClick={() => setCreate(true)}>Novo vozilo</Button>
+            </>
+          )
+        }
+      />
       <DataTable
         rows={rows}
         columns={cols}
@@ -178,6 +196,7 @@ function VehiclesList() {
         }
       />
       <VehicleFormModal open={create} onClose={() => setCreate(false)} onSaved={(v) => nav(`/garage/vehicles/${v.id}`)} />
+      <VehicleImportModal open={importing} onClose={() => setImporting(false)} defaultGroupId={group || undefined} />
     </PageContainer>
   );
 }

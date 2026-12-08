@@ -15,6 +15,8 @@ import {
   Tag,
 } from 'lucide-react';
 import { useSession } from '@/store/session';
+import { centroid } from '@/lib/geo';
+import { useOutsideWork } from '@/hooks/useChecks';
 import { useDb } from '@/store/db';
 import { useUi } from '@/store/ui';
 import { cn, Popover, MenuItem } from '@/components/ui';
@@ -358,6 +360,7 @@ export function RouteLayer({
 
 export function EventPopup({ e }: { e: DrivingEvent }) {
   const m = EVENT_META[e.type];
+  const outside = useOutsideWork()(e);
   return (
     <div className="p-3.5">
       <div className="flex items-center gap-2">
@@ -370,6 +373,7 @@ export function EventPopup({ e }: { e: DrivingEvent }) {
         </div>
       </div>
       <p className="mt-2.5 text-xs leading-relaxed text-tertiary">{e.description}</p>
+      {outside && <p className="mt-1.5 text-xs font-semibold text-warning-primary">Van radnog vremena vozača</p>}
       <div className="mt-2.5 grid grid-cols-3 gap-2 rounded-lg bg-slate-50 p-2 text-center dark:bg-slate-800">
         <div>
           <div className="text-xs uppercase text-slate-400">Vrednost</div>
@@ -413,7 +417,18 @@ export function GhostRoutes({ routeIds, onClick, activeId }: { routeIds: string[
 
 // ---------------------------------------------------------------- geofences & misc
 
-export function GeofenceLayer({ geofences, onClick, activeId, labels = true }: { geofences: Geofence[]; onClick?: (g: Geofence) => void; activeId?: string | null; labels?: boolean }) {
+const countCache = new Map<string, L.DivIcon>();
+function countIcon(n: number, color: string) {
+  const key = `${n}|${color}`;
+  const hit = countCache.get(key);
+  if (hit) return hit;
+  const html = `<div style="display:inline-flex;align-items:center;gap:3px;transform:translate(-50%,-50%);white-space:nowrap;border-radius:999px;background:${color};color:white;padding:2px 8px 2px 6px;font-size:12px;font-weight:700;line-height:18px;border:2px solid white;box-shadow:0 2px 6px rgba(0,0,0,.3)"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M14 18V6a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v11a1 1 0 0 0 1 1h2"/><path d="M15 18H9"/><path d="M19 18h2a1 1 0 0 0 1-1v-3.65a1 1 0 0 0-.22-.624l-3.48-4.35A1 1 0 0 0 17.52 8H14"/><circle cx="17" cy="18" r="2"/><circle cx="7" cy="18" r="2"/></svg>${n}</div>`;
+  const icon = L.divIcon({ html, className: 'plain-marker', iconSize: [0, 0], iconAnchor: [0, 0] });
+  countCache.set(key, icon);
+  return icon;
+}
+
+export function GeofenceLayer({ geofences, onClick, activeId, labels = true, counts }: { geofences: Geofence[]; onClick?: (g: Geofence) => void; activeId?: string | null; labels?: boolean; counts?: Record<string, number> }) {
   return (
     <>
       {geofences.map((g) => {
@@ -428,12 +443,16 @@ export function GeofenceLayer({ geofences, onClick, activeId, labels = true }: {
           >
             {labels && (
               <Tooltip direction="center" opacity={0.95}>
-                {g.name}
+                {g.name}{counts ? ` · ${counts[g.id] ?? 0} vozila u zoni` : ''}
               </Tooltip>
             )}
           </Polygon>
         );
       })}
+      {counts &&
+        geofences
+          .filter((g) => (counts[g.id] ?? 0) > 0 && g.polygon.length >= 3)
+          .map((g) => <Marker key={`n-${g.id}`} position={centroid(g.polygon)} icon={countIcon(counts[g.id], GEOFENCE_META[g.type].color)} zIndexOffset={600} eventHandlers={{ click: () => onClick?.(g) }} />)}
     </>
   );
 }

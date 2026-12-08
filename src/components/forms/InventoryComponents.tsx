@@ -8,6 +8,8 @@ import { INVENTORY_STATUS_LABELS } from '@/lib/labels';
 import { fmtDate, fmtDateTime, fmtNum, uid } from '@/lib/format';
 import { CATEGORY_BY_ID, type CategoryConfig, type FieldDef } from '@/pages/garage/garageConfig';
 import type { InventoryCategory, InventoryItem } from '@/types';
+import { SET_STATUS_LABELS } from '@/lib/tires';
+import { TIRE_POSITIONS } from '@/pages/garage/garageConfig';
 
 export function StatusBadge({ status }: { status: string }) {
   const m = INVENTORY_STATUS_LABELS[status] ?? { label: status, tone: 'slate' as const };
@@ -32,13 +34,19 @@ const fmtAttr = (f: FieldDef, v: unknown) => {
   return String(v);
 };
 
-export function InventoryFormModal({ open, onClose, category, item, defaultVehicleId }: { open: boolean; onClose: () => void; category: InventoryCategory; item?: InventoryItem | null; defaultVehicleId?: string }) {
+export function InventoryFormModal({ open, onClose, category, item, defaultVehicleId, defaultSetId }: { open: boolean; onClose: () => void; category: InventoryCategory; item?: InventoryItem | null; defaultVehicleId?: string; defaultSetId?: string }) {
   const cfg = CATEGORY_BY_ID[category];
   const scope = useScope();
   const upsert = useDb((s) => s.upsert);
+  const inventory = useDb((s) => s.db.inventory);
+  const isTire = category === 'tires';
+  const isSet = category === 'tire_sets';
+  const sets = useMemo(() => (isTire ? inventory.filter((i) => i.category === 'tire_sets' && scope.inventory.some((x) => x.id === i.id)) : []), [isTire, inventory, scope.inventory]);
+  const [newTires, setNewTires] = useState(4);
   const blank = (): InventoryItem => ({
     id: '', category, customerId: scope.vehicles.find((v) => v.id === defaultVehicleId)?.customerId ?? scope.customers[0]?.id ?? '', name: '', identifier: '', vehicleId: defaultVehicleId ?? null, employeeId: null,
-    status: cfg.statuses[0], validUntil: cfg.hasValidity ? new Date(Date.now() + 365 * 86400000).toISOString() : null, attributes: {}, history: [], createdAt: new Date().toISOString(),
+    ...(isTire ? { setId: defaultSetId ?? null } : {}),
+    status: isTire ? 'stock' : isSet ? 'stored' : cfg.statuses[0], validUntil: cfg.hasValidity ? new Date(Date.now() + 365 * 86400000).toISOString() : null, attributes: {}, history: [], createdAt: new Date().toISOString(),
   });
   const [f, setF] = useState<InventoryItem>(item ?? blank());
   const [touched, setTouched] = useState(false);
@@ -46,6 +54,7 @@ export function InventoryFormModal({ open, onClose, category, item, defaultVehic
     if (open) {
       setF(item ?? blank());
       setTouched(false);
+      setNewTires(4);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, item?.id, category]);
@@ -56,7 +65,8 @@ export function InventoryFormModal({ open, onClose, category, item, defaultVehic
     if (missing) return;
     const now = new Date().toISOString();
     const userName = scope.user?.name ?? '';
-    const veh = f.vehicleId ? scope.vehicles.find((v) => v.id === f.vehicleId) : null;
+    const tireSet = isTire && f.setId ? inventory.find((i) => i.id === f.setId) : null;
+    const veh = tireSet ? scope.vehicles.find((v) => v.id === tireSet.vehicleId) : f.vehicleId ? scope.vehicles.find((v) => v.id === f.vehicleId) : null;
     const next: InventoryItem = {
       ...f,
       id: f.id || uid('i'),
@@ -68,7 +78,19 @@ export function InventoryFormModal({ open, onClose, category, item, defaultVehic
         : [{ date: now, action: 'created', vehicleId: f.vehicleId, note: 'Kreiran zapis', user: userName }, ...(f.vehicleId ? [{ date: now, action: 'assigned' as const, vehicleId: f.vehicleId, note: 'Dodeljeno vozilu', user: userName }] : [])],
     };
     if (upsert('inventory', next, 'garage.manage', `${item ? 'Izmenjen' : 'Kreiran'} zapis „${next.name}” (${cfg.label})`)) {
-      toast.success(item ? 'Izmene su sačuvane' : `${cfg.singular} je dodat(a)`, next.name);
+      if (isSet && !item && newTires > 0) {
+        const positions = newTires === 2 ? ['PL', 'PD'] : newTires === 6 ? ['PL', 'PD', 'ZL spolja', 'ZL unutra', 'ZD unutra', 'ZD spolja'] : ['PL', 'PD', 'ZL', 'ZD', 'Rezerva'];
+        const season = ({ Zimski: 'Zimska', Letnji: 'Letnja', Celogodišnji: 'Celogodišnja' } as Record<string, string>)[String(next.attributes.season)] ?? null;
+        for (let n = 0; n < newTires; n++) {
+          upsert('inventory', {
+            id: uid('ty'), category: 'tires', customerId: next.customerId, name: `${next.attributes.brand || 'Guma'} ${next.attributes.dimension || ''}`.trim(), identifier: `DOT ${String(n + 1).padStart(2, '0')}${String(new Date().getFullYear()).slice(2)}`,
+            vehicleId: null, employeeId: null, status: 'stock', validUntil: null, setId: next.id,
+            attributes: { brand: next.attributes.brand ?? '', dimension: next.attributes.dimension ?? '', position: positions[n] ?? 'Rezerva', season, treadDepth: season === 'Zimska' ? 8 : 7.5, km: 0 },
+            history: [{ date: now, action: 'created', vehicleId: null, note: `Kreirana uz komplet „${next.name}”`, user: userName }], createdAt: now,
+          }, null);
+        }
+      }
+      toast.success(item ? 'Izmene su sačuvane' : `${cfg.singular} je dodat(a)`, isSet && !item && newTires > 0 ? `${next.name} · ${newTires} gum${newTires === 1 ? 'a' : 'e'}` : next.name);
       onClose();
     }
   };
@@ -77,12 +99,31 @@ export function InventoryFormModal({ open, onClose, category, item, defaultVehic
       <div className="grid grid-cols-2 gap-3">
         <Field label="Naziv" required error={touched && !f.name.trim() ? 'Obavezno polje' : null} className="col-span-2"><Input value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} /></Field>
         <Field label="Identifikator / broj" required error={touched && !f.identifier.trim() ? 'Obavezno polje' : null}><Input value={f.identifier} onChange={(e) => setF({ ...f, identifier: e.target.value })} /></Field>
-        <Field label="Status">
-          <Select value={f.status} onChange={(e) => setF({ ...f, status: e.target.value })}>{cfg.statuses.map((s) => <option key={s} value={s}>{INVENTORY_STATUS_LABELS[s]?.label ?? s}</option>)}</Select>
-        </Field>
-        {cfg.assignTo === 'vehicle' ? (
+        {isTire ? (
+          <>
+            <Field label="Komplet" hint={f.setId ? 'Guma prati komplet: vozilo i montaža se preuzimaju sa kompleta.' : 'Guma bez kompleta je na lageru.'}>
+              <Select value={f.setId ?? ''} onChange={(e) => setF({ ...f, setId: e.target.value || null })}>
+                <option value="">— bez kompleta (lager) —</option>
+                {sets.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
+              </Select>
+            </Field>
+            {!f.setId && (
+              <Field label="Status">
+                <Select value={f.status === 'disposed' ? 'disposed' : 'stock'} onChange={(e) => setF({ ...f, status: e.target.value })}>
+                  <option value="stock">{INVENTORY_STATUS_LABELS.stock.label}</option>
+                  <option value="disposed">{INVENTORY_STATUS_LABELS.disposed.label}</option>
+                </Select>
+              </Field>
+            )}
+          </>
+        ) : (
+          <Field label="Status" hint={isSet && f.status === 'mounted' ? 'Komplet koji je do sada bio na vozilu biće demontiran.' : undefined}>
+            <Select value={f.status} onChange={(e) => setF({ ...f, status: e.target.value })}>{cfg.statuses.map((s) => <option key={s} value={s} disabled={isSet && s === 'mounted' && !f.vehicleId}>{(isSet ? SET_STATUS_LABELS[s]?.label : INVENTORY_STATUS_LABELS[s]?.label) ?? s}</option>)}</Select>
+          </Field>
+        )}
+        {isTire ? null : cfg.assignTo === 'vehicle' ? (
           <Field label="Dodeljeno vozilu">
-            <Select value={f.vehicleId ?? ''} onChange={(e) => setF({ ...f, vehicleId: e.target.value || null })}>
+            <Select value={f.vehicleId ?? ''} onChange={(e) => setF({ ...f, vehicleId: e.target.value || null, ...(isSet && !e.target.value ? { status: 'stored' } : {}) })}>
               <option value="">— nije dodeljeno —</option>
               {scope.vehicles.map((v) => <option key={v.id} value={v.id}>{v.registration} – {v.name}</option>)}
             </Select>
@@ -103,7 +144,7 @@ export function InventoryFormModal({ open, onClose, category, item, defaultVehic
             {fd.type === 'select' ? (
               <Select value={String(f.attributes[fd.key] ?? '')} onChange={(e) => setAttr(fd.key, e.target.value)}>
                 <option value="">—</option>
-                {fd.options!.map((o) => <option key={o}>{o}</option>)}
+                {(fd.key === 'position' && isTire ? TIRE_POSITIONS : fd.options!).map((o) => <option key={o}>{o}</option>)}
               </Select>
             ) : fd.type === 'date' ? (
               <Input type="date" value={String(f.attributes[fd.key] ?? '').slice(0, 10)} onChange={(e) => setAttr(fd.key, e.target.value ? new Date(e.target.value).toISOString() : null)} />
@@ -112,6 +153,13 @@ export function InventoryFormModal({ open, onClose, category, item, defaultVehic
             )}
           </Field>
         ))}
+        {isSet && !item && (
+          <Field label="Broj novih guma u kompletu" hint="Gume se kreiraju sa podacima kompleta; kasnije ih možete izmeniti ili dodati postojeće sa lagera." className="col-span-2">
+            <Select value={String(newTires)} onChange={(e) => setNewTires(Number(e.target.value))}>
+              {[0, 1, 2, 4, 5, 6, 8].map((n) => <option key={n} value={n}>{n === 0 ? 'Bez novih guma (dodaću postojeće)' : `${n} gum${n === 1 ? 'a' : 'e'}`}</option>)}
+            </Select>
+          </Field>
+        )}
       </div>
     </Modal>
   );

@@ -3,6 +3,7 @@ import { useDb } from '@/store/db';
 import { useSession } from '@/store/session';
 import { computeScope } from '@/lib/scope';
 import { DEMO_USERS, EVENTS, FUEL_EVENTS, ROUTES } from '@/lib/seed';
+import { useChecks } from './useChecks';
 import { enrichRoutes, type EnrichedRoute } from '@/lib/classification';
 import { resolveUser } from '@/lib/account';
 
@@ -56,10 +57,11 @@ export function useScopedRoutes(): EnrichedRoute[] {
 
 export function useScopedEvents() {
   const routes = useScopedRoutes();
+  const checks = useChecks();
   return useMemo(() => {
     const ids = new Set(routes.map((r) => r.id));
-    return EVENTS.filter((e) => ids.has(e.routeId));
-  }, [routes]);
+    return [...EVENTS, ...checks.events].filter((e) => ids.has(e.routeId));
+  }, [routes, checks]);
 }
 
 export function useScopedFuelEvents() {
