@@ -105,6 +105,11 @@ export interface Group {
   name: string;
   color: string;
   description: string;
+  /**
+   * Per-user vehicle visibility inside the group: employeeId → ids of this group's vehicles the employee
+   * does NOT see. Missing key = the employee sees every vehicle of the group (new vehicles included).
+   */
+  vehicleExclusions?: Record<string, string[]>;
 }
 
 export type VehicleType = 'car' | 'van' | 'truck' | 'bus' | 'other';
@@ -112,7 +117,13 @@ export type VehicleType = 'car' | 'van' | 'truck' | 'bus' | 'other';
 export interface Vehicle {
   id: string;
   customerId: string;
+  /** Home group, in the owner company (customerId). */
   groupId: string;
+  /**
+   * Extra groups the vehicle is also shown in – of the same company or of another one
+   * (e.g. a leased vehicle seen by both the leasing company and the lessee). Ownership stays with customerId.
+   */
+  sharedGroupIds?: string[];
   registration: string;
   name: string;
   type: VehicleType;

@@ -1,3 +1,4 @@
+import { inGroup } from '@/lib/scope';
 import { useEffect } from 'react';
 import { addDays, addMonths, setDate, setHours, setMinutes } from 'date-fns';
 import { useDb, currentUser } from '@/store/db';
@@ -51,7 +52,7 @@ function simulateAlert() {
   if (!rules.length) return;
   const rule = rules[Math.floor(Math.random() * rules.length)];
   const inRule = db.vehicles.filter(
-    (v) => v.customerId === rule.customerId && MOVING_IDS.has(v.id) && (rule.vehicleIds.includes(v.id) || rule.groupIds.includes(v.groupId) || (!rule.vehicleIds.length && !rule.groupIds.length)),
+    (v) => MOVING_IDS.has(v.id) && (rule.groupIds.some((g) => inGroup(v, g)) || (v.customerId === rule.customerId && (rule.vehicleIds.includes(v.id) || (!rule.vehicleIds.length && !rule.groupIds.length)))),
   );
   // The alarm is raised only for a vehicle whose live reading really breaks the rule, so the message matches the map.
   // Without road data, percent mode measures against the open-road limit outside settlements.

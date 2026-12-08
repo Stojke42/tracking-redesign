@@ -1,3 +1,4 @@
+import { inGroup } from '@/lib/scope';
 import { useEffect, useMemo, useState } from 'react';
 import { ArrowDown, ArrowUp, CalendarClock, Eye, FileSpreadsheet, FileText, FileType2, Pencil, Play, Plus, Trash2 } from 'lucide-react';
 import { endOfDay, startOfDay, startOfMonth, subDays } from 'date-fns';
@@ -73,7 +74,7 @@ function useReportData() {
   const maintenance = useDb((s) => s.db.maintenance);
   return (t: ReportTemplate): { rows: Row[]; cols: ColDef[] } => {
     const [from, to] = periodRange(t.period);
-    const vehicleOk = (vid: string) => scope.vehicleIds.has(vid) && (!t.vehicleIds.length && !t.groupIds.length ? true : t.vehicleIds.includes(vid) || t.groupIds.includes(lk.vehicles.get(vid)?.groupId ?? ''));
+    const vehicleOk = (vid: string) => scope.vehicleIds.has(vid) && (!t.vehicleIds.length && !t.groupIds.length ? true : t.vehicleIds.includes(vid) || t.groupIds.some((g) => { const v = lk.vehicles.get(vid); return !!v && inGroup(v, g); }));
     const inRange = (iso: string) => { const x = new Date(iso).getTime(); return x >= from && x <= to; };
     let rows: (Row & { _sort: Record<string, string | number> })[] = [];
     if (t.dataset === 'routes')

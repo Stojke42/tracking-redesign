@@ -41,6 +41,7 @@ import { MAINTENANCE_CATEGORY_LABELS, PRIORITY_LABELS, PRIORITY_TONE, TASK_STATU
 import { fmtDate, fmtDateTime, fmtKm, fmtL, fmtNum, fmtRelative, fmtSigned } from '@/lib/format';
 import { toast } from '@/store/toast';
 import { PhotoViewer, useVehiclePhoto } from '@/components/media/Photos';
+import { vehicleGroupIds } from '@/lib/scope';
 import type { MaintenanceTask, Vehicle } from '@/types';
 
 type Tab = 'overview' | 'specs' | 'gps' | 'drivers' | 'routes' | 'fuel' | 'maintenance' | 'tires' | 'insurance' | 'equipment' | 'documents' | 'activity';
@@ -106,7 +107,10 @@ function VehicleDetail({ v }: { v: Vehicle }) {
   const device = v.gpsDeviceId ? lk.devices.get(v.gpsDeviceId) ?? null : null;
   const ident = idents.find((i) => i.vehicleId === v.id);
   const Icon = VEHICLE_TYPE_ICONS[v.type];
-  const canEdit = scope.can('vehicles.edit');
+  const isShared = scope.sharedVehicleIds.has(v.id);
+  const canEdit = scope.can('vehicles.edit') && !isShared;
+  const myGroups = vehicleGroupIds(v).filter((g) => scope.groupIds.has(g)).map((g) => lk.groups.get(g)!).filter(Boolean);
+  const sharedOut = (v.sharedGroupIds ?? []).map((g) => lk.groups.get(g)).filter((g) => g && g.customerId !== v.customerId).map((g) => `${g!.name} (${lk.customers.get(g!.customerId)?.name})`);
   const today = startOfDay(new Date()).getTime();
   const todayKm = routes.filter((r) => new Date(r.start).getTime() >= today).reduce((s, r) => s + r.distanceKm, 0);
   const openTasks = tasks.filter((t) => t.status !== 'completed');
@@ -146,7 +150,9 @@ function VehicleDetail({ v }: { v: Vehicle }) {
               <Badge tone="blue" icon={Icon}>{VEHICLE_TYPE_LABELS[v.type]}</Badge>
             </div>
             <div className="mt-0.5 text-sm text-slate-500">
-              {v.make} {v.model} · {v.year} · grupa <b className="font-medium text-secondary">{lk.groups.get(v.groupId)?.name}</b> · {lk.customers.get(v.customerId)?.name}
+              {v.make} {v.model} · {v.year} · {myGroups.length > 1 ? 'grupe' : 'grupa'} <b className="font-medium text-secondary">{myGroups.map((g) => g.name).join(', ') || '—'}</b> · {lk.customers.get(v.customerId)?.name}
+              {isShared && <Badge tone="violet" className="ml-2">Deljeno vozilo – samo pregled</Badge>}
+              {!isShared && sharedOut.length > 0 && <span className="ml-2 text-xs text-tertiary">· deljeno sa: {sharedOut.join(', ')}</span>}
             </div>
             <div className="mt-4 grid grid-cols-2 gap-3 lg:grid-cols-4">
               <Kpi label="Kilometraža" value={fmtKm(live?.odometer ?? v.odometer, 0)} />

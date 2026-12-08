@@ -1,3 +1,4 @@
+import { inGroup } from '@/lib/scope';
 import { useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { BellRing, Copy, History, Mail, MessageSquare, Pencil, Plus, Send, Trash2 } from 'lucide-react';
@@ -43,7 +44,7 @@ function RulesView({ rules }: { rules: AlertRule[] }) {
   const [edit, setEdit] = useState<AlertRule | null | 'new'>(null);
   const canManage = scope.can('alerts.manage');
   const test = (r: AlertRule) => {
-    const v = scope.vehicles.find((x) => r.vehicleIds.includes(x.id) || r.groupIds.includes(x.groupId)) ?? scope.vehicles[0];
+    const v = scope.vehicles.find((x) => r.vehicleIds.includes(x.id) || r.groupIds.some((g) => inGroup(x, g))) ?? scope.vehicles[0];
     addNotifications(
       r.channels.map((channel) => ({
         customerId: r.customerId, timestamp: new Date().toISOString(), type: 'alert' as const, category: r.category, ruleId: r.id, vehicleId: v?.id ?? null, severity: r.severity,

@@ -27,6 +27,8 @@ interface GuardOpts {
   customerId?: string;
   groupId?: string;
   employeeId?: string;
+  /** The action changes the vehicle itself: refused for vehicles shared in from another company. */
+  ownVehicle?: boolean;
   silent?: boolean;
 }
 
@@ -100,6 +102,7 @@ export function guard(perm: Permission | null, opts: GuardOpts = {}): boolean {
   if (!user) return fail('Niste prijavljeni.');
   if (perm && !scope.can(perm)) return fail('Vaša uloga nema potrebnu dozvolu za ovu akciju.');
   if (opts.vehicleId && !scope.vehicleIds.has(opts.vehicleId)) return fail('Vozilo nije u vašem opsegu pristupa.');
+  if (opts.vehicleId && opts.ownVehicle && scope.sharedVehicleIds.has(opts.vehicleId)) return fail('Vozilo pripada drugoj kompaniji i podeljeno je samo za pregled.');
   if (opts.groupId && !scope.groupIds.has(opts.groupId) && user.role !== 'superadmin' && user.role !== 'customer_admin') return fail('Grupa nije u vašem opsegu pristupa.');
   if (opts.customerId && user.role !== 'superadmin' && !scope.customerIds.has(opts.customerId)) return fail('Klijent nije u vašem opsegu pristupa.');
   return true;
@@ -174,13 +177,19 @@ export const useDb = create<DbState>()(
         const v = db.vehicles.find((x) => x.id === vehicleId);
         const g = db.groups.find((x) => x.id === groupId);
         if (!v || !g) return false;
-        if (!guard('groups.manage', { vehicleId, groupId })) return false;
+        if (!guard('groups.manage', { vehicleId, groupId, ownVehicle: true })) return false;
         if (v.customerId !== g.customerId) {
           toast.error('Premeštanje nije moguće', 'Vozilo i grupa moraju pripadati istom klijentu.');
           return false;
         }
         const from = db.groups.find((x) => x.id === v.groupId);
-        set((s) => ({ db: { ...s.db, vehicles: s.db.vehicles.map((x) => (x.id === vehicleId ? { ...x, groupId } : x)) } }));
+        // a moved vehicle leaves the old group's visibility matrix (in the new group everyone sees it by default)
+        const dropExcl = (gr: (typeof db.groups)[number]) =>
+          gr.id === v.groupId && gr.vehicleExclusions
+            ? { ...gr, vehicleExclusions: Object.fromEntries(Object.entries(gr.vehicleExclusions).map(([e, ids]) => [e, ids.filter((x) => x !== vehicleId)]).filter(([, ids]) => ids.length)) }
+            : gr;
+        // moving into a group it was already shared into: that group becomes its home group
+        set((s) => ({ db: { ...s.db, vehicles: s.db.vehicles.map((x) => (x.id === vehicleId ? { ...x, groupId, ...(x.sharedGroupIds ? { sharedGroupIds: x.sharedGroupIds.filter((g) => g !== groupId) } : {}) } : x)), groups: s.db.groups.map(dropExcl) } }));
         get().log('vehicle', vehicleId, `Vozilo ${v.registration} premešteno iz grupe ${from?.name ?? '—'} u grupu ${g.name}`, v.customerId);
         return true;
       },
@@ -212,7 +221,12 @@ export const useDb = create<DbState>()(
           db: {
             ...s.db,
             groups: s.db.groups.filter((x) => x.id !== groupId),
-            vehicles: target ? s.db.vehicles.map((v) => (v.groupId === groupId ? { ...v, groupId: target.id } : v)) : s.db.vehicles,
+            vehicles: s.db.vehicles.map((v) => {
+              let x = target && v.groupId === groupId ? { ...v, groupId: target.id } : v;
+              if (x.sharedGroupIds?.includes(groupId) || (target && x.sharedGroupIds?.includes(target.id) && x.groupId === target.id))
+                x = { ...x, sharedGroupIds: x.sharedGroupIds!.filter((g) => g !== groupId && g !== x.groupId) };
+              return x;
+            }),
             employees: s.db.employees.map((e) => (e.groupIds.includes(groupId) ? { ...e, groupIds: drop(e.groupIds) } : e)),
             alerts: s.db.alerts.map(unlink),
             reportTemplates: s.db.reportTemplates.map(unlink),
@@ -391,7 +405,7 @@ export const useDb = create<DbState>()(
       setImmobilizer: (vehicleId, action, canApplyNow) => {
         const v = get().db.vehicles.find((x) => x.id === vehicleId);
         if (!v) return null;
-        if (!guard('vehicles.immobilize', { vehicleId })) return null;
+        if (!guard('vehicles.immobilize', { vehicleId, ownVehicle: true })) return null;
         if (!v.immobilizer) {
           toast.error('Komanda nije moguća', `Vozilo ${v.registration} nema ugrađen imobilizator.`);
           return null;

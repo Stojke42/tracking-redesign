@@ -177,3 +177,31 @@ Demo nalozi su u `KORISNICKI-NALOZI.md`.
   Kod nezgode ili oštećenja polje se zove „Fotografije oštećenja na vozilu”.
   Slike se vide u detaljima zapisa i otvaraju se u punoj veličini.
 - Slike se pre čuvanja smanjuju i kompresuju (oko 25–150 KB po slici). Ako je memorija pregledača skoro puna, aplikacija to javlja.
+
+## Matrica vidljivosti vozila u grupi
+
+- **Grupe vozila → Izmeni grupu**: ispod dodeljenih zaposlenih nalazi se matrica „Ko vidi koje vozilo”.
+  Redovi su vozila grupe, a kolone Fleet Manager i Fleet Manager Admin korisnici te grupe.
+- Isključeno polje znači da zaposleni ne vidi to vozilo nigde u aplikaciji: na mapi, u izveštajima, garaži, alarmima i rutama.
+  Checkbox u zaglavlju kolone uključuje ili isključuje sva vozila za jednog korisnika, a checkbox u redu jedno vozilo za sve korisnike.
+  U dnu piše koliko vozila svako vidi.
+- Nova vozila u grupi podrazumevano vide svi. Kad se vozilo premesti u drugu grupu, njegova ograničenja iz stare grupe se brišu.
+- Customer Admin, vozači i GPS integrator imaju pristup određen ulogom; navedeni su ispod matrice.
+  Fleet Manager Admin ne može da menja sopstveni pristup.
+- Kartica grupe pokazuje oznaku „ograničen pristup” kada neko ne vidi sva vozila grupe.
+
+## Vozilo u više grupa i deljenje između kompanija (lizing)
+
+- Vozilo i dalje ima jednu **glavnu grupu** i jednu kompaniju vlasnika. U formi vozila novo polje **„Prikazuje se i u grupama”**
+  dodaje grupe u kojima se vozilo takođe prikazuje.
+  - Grupe iste kompanije može da doda svako ko sme da menja vozilo.
+  - Grupe drugih kompanija (npr. lizing kuća i korisnik lizinga) može da doda SuperAdmin, jer jedini vidi grupe svih kompanija.
+    Ostali korisnici ovo deljenje ne vide u svojoj formi, ali ono ostaje sačuvano.
+- Korisnici grupe u koju je vozilo podeljeno vide ga kao svako drugo vozilo: na mapi, u spisku pored mape, u izveštajima, rutama i alarmima po grupi.
+  Matrica vidljivosti grupe radi i za deljena vozila.
+- Za kompaniju koja nije vlasnik vozilo je **samo za pregled**. Ne može da ga menja, premešta između grupa ni blokira imobilizatorom,
+  a ne vidi ni opremu i zapise garaže vlasnika.
+  Vozilo ima oznaku „Deljeno vozilo – samo pregled”, a u garaži piše „deljeno · [vlasnik]”.
+- Vlasnik na stranici vozila vidi sa kojim je grupama drugih kompanija vozilo podeljeno.
+  Na kartici grupe deljena vozila imaju posebnu ikonicu i oznaku („deljeno · kompanija” ili „i u grupi X”).
+- Premeštanje vozila u grupu u kojoj je već podeljeno čini tu grupu glavnom. Brisanje grupe uklanja je iz deljenja.

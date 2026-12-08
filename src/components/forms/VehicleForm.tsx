@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Car } from 'lucide-react';
-import { Button, Field, Input, Modal, Select, Switch, Textarea } from '@/components/ui';
+import { Button, Field, Input, Modal, MultiSelect, Select, Switch, Textarea } from '@/components/ui';
 import { useDb } from '@/store/db';
 import { useScope } from '@/hooks/useScope';
 import { toast } from '@/store/toast';
@@ -17,6 +17,8 @@ const empty = (customerId: string, groupId: string): Vehicle => ({
 export function VehicleFormModal({ open, onClose, vehicle, defaultGroupId, onSaved }: { open: boolean; onClose: () => void; vehicle?: Vehicle | null; defaultGroupId?: string; onSaved?: (v: Vehicle) => void }) {
   const scope = useScope();
   const all = useDb((s) => s.db.vehicles);
+  const allGroups = useDb((s) => s.db.groups);
+  const allCustomers = useDb((s) => s.db.customers);
   const upsert = useDb((s) => s.upsert);
   const [f, setF] = useState<Vehicle>(() => vehicle ?? empty(scope.customers[0]?.id ?? '', defaultGroupId ?? scope.groups[0]?.id ?? ''));
   const [touched, setTouched] = useState(false);
@@ -40,12 +42,22 @@ export function VehicleFormModal({ open, onClose, vehicle, defaultGroupId, onSav
   };
   const valid = !Object.values(errors).some(Boolean);
   const groups = scope.groups;
+  const isSuper = scope.user?.role === 'superadmin';
+  const custName = (id: string) => allCustomers.find((c) => c.id === id)?.name ?? '';
+  const homeCustomer = groups.find((x) => x.id === f.groupId)?.customerId ?? f.customerId;
+  const shareOptions = (isSuper ? allGroups : groups)
+    .filter((g) => g.id !== f.groupId)
+    .map((g) => ({ value: g.id, label: g.customerId === homeCustomer ? g.name : `${g.name} · ${custName(g.customerId)}`, hint: g.customerId === homeCustomer ? undefined : 'druga kompanija' }))
+    .sort((a, b) => Number(!!a.hint) - Number(!!b.hint) || a.label.localeCompare(b.label));
   const drivers = scope.employees.filter((e) => e.customerId === f.customerId);
   const save = () => {
     setTouched(true);
     if (!valid) return;
     const g = groups.find((x) => x.id === f.groupId)!;
-    const v: Vehicle = { ...f, id: f.id || uid('v'), customerId: g.customerId, registration: f.registration.trim().toUpperCase(), name: `${f.make} ${f.model}`.trim() };
+    const shared = (f.sharedGroupIds ?? []).filter((x) => x !== f.groupId && allGroups.some((gr) => gr.id === x));
+    const { sharedGroupIds: _s, ...base } = f;
+    void _s;
+    const v: Vehicle = { ...base, ...(shared.length ? { sharedGroupIds: shared } : {}), id: f.id || uid('v'), customerId: g.customerId, registration: f.registration.trim().toUpperCase(), name: `${f.make} ${f.model}`.trim() };
     if (upsert('vehicles', v, 'vehicles.edit', vehicle ? `Izmenjeni podaci vozila ${v.registration}` : `Kreirano vozilo ${v.registration}`)) {
       toast.success(vehicle ? 'Vozilo je ažurirano' : 'Vozilo je kreirano', `${v.registration} · ${g.name}`);
       onSaved?.(v);
@@ -81,6 +93,13 @@ export function VehicleFormModal({ open, onClose, vehicle, defaultGroupId, onSav
           <Select value={f.groupId} onChange={(e) => set('groupId', e.target.value)}>
             {groups.map((g) => <option key={g.id} value={g.id}>{g.name}{scope.customers.length > 1 ? ` (${scope.customers.find((c) => c.id === g.customerId)?.name})` : ''}</option>)}
           </Select>
+        </Field>
+        <Field
+          label="Prikazuje se i u grupama"
+          hint={isSuper ? 'Dodatne grupe – i drugih kompanija (npr. lizing: vozilo vide i lizing kuća i korisnik). Vlasnik ostaje kompanija glavne grupe.' : 'Vozilo se pored glavne grupe prikazuje i u ovim grupama.'}
+          className="col-span-2 md:col-span-3"
+        >
+          <MultiSelect options={shareOptions} value={(f.sharedGroupIds ?? []).filter((x) => shareOptions.some((o) => o.value === x))} onChange={(v) => set('sharedGroupIds', [...v, ...(f.sharedGroupIds ?? []).filter((x) => !shareOptions.some((o) => o.value === x))])} placeholder="Samo glavna grupa – dodajte još grupa…" />
         </Field>
         <Field label="Godište"><Input type="number" value={f.year} onChange={(e) => set('year', Number(e.target.value))} /></Field>
         <Field label="VIN (broj šasije)" error={err('vin')} className="col-span-2"><Input value={f.vin} onChange={(e) => set('vin', e.target.value.toUpperCase().slice(0, 17))} className="font-mono" /></Field>

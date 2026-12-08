@@ -8,6 +8,7 @@ import { VEHICLE_STATE_META, VEHICLE_TYPE_ICONS, VEHICLE_TYPE_LABELS } from '@/l
 import { fmtDuration, matches } from '@/lib/format';
 import type { Vehicle, VehicleLive, VehicleType } from '@/types';
 import { useLookups } from '@/hooks/useScope';
+import { inGroup } from '@/lib/scope';
 
 type StatusFilter = 'all' | 'moving' | 'parked' | 'offline' | 'nogps';
 
@@ -55,7 +56,7 @@ export function VehicleTree({ onFocus }: { onFocus?: (v: Vehicle) => void }) {
     return scope.groups.map((g) => ({
       value: g.id,
       label: multi ? `${g.name} · ${customers.get(g.customerId)?.name ?? ''}` : g.name,
-      hint: String(scope.vehicles.filter((v) => v.groupId === g.id).length),
+      hint: String(scope.vehicles.filter((v) => inGroup(v, g.id)).length),
     }));
   }, [scope.groups, scope.vehicles, customers]);
   const stateOf = (v: Vehicle) => positions[v.id]?.state ?? 'nogps';
@@ -64,7 +65,7 @@ export function VehicleTree({ onFocus }: { onFocus?: (v: Vehicle) => void }) {
       scope.vehicles.filter((v) => {
         if (!matches(q, v.registration, v.name)) return false;
         if (types.length && !types.includes(v.type)) return false;
-        if (groupIds.length && !groupIds.includes(v.groupId)) return false;
+        if (groupIds.length && !groupIds.some((g) => inGroup(v, g))) return false;
         const st = stateOf(v);
         if (status === 'moving' && st !== 'moving') return false;
         if (status === 'parked' && st !== 'parked' && st !== 'idle') return false;
@@ -93,7 +94,7 @@ export function VehicleTree({ onFocus }: { onFocus?: (v: Vehicle) => void }) {
   const tree = useMemo(() => {
     const byCustomer = new Map<string, { groupId: string; name: string; color: string; vehicles: Vehicle[] }[]>();
     for (const g of scope.groups) {
-      const vs = visible.filter((v) => v.groupId === g.id).sort((a, b) => a.registration.localeCompare(b.registration));
+      const vs = visible.filter((v) => inGroup(v, g.id)).sort((a, b) => a.registration.localeCompare(b.registration));
       if (!vs.length && (q || nFilters || status !== 'all')) continue;
       const arr = byCustomer.get(g.customerId) ?? [];
       arr.push({ groupId: g.id, name: g.name, color: g.color, vehicles: vs });

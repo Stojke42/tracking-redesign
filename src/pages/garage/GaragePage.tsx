@@ -23,6 +23,7 @@ import { VEHICLE_TYPE_ICONS, VEHICLE_TYPE_LABELS } from '@/lib/labels';
 import { fmtKm, fmtNum } from '@/lib/format';
 import type { InventoryCategory, Vehicle } from '@/types';
 import { vehiclePhotoFrom } from '@/components/media/Photos';
+import { vehicleGroupIds } from '@/lib/scope';
 
 export function GaragePage() {
   const { category } = useParams();
@@ -225,7 +226,21 @@ function VehiclesList() {
       },
       sortValue: (v) => v.registration,
     },
-    { key: 'group', header: 'Grupa', render: (v) => <span className="inline-flex items-center gap-1.5"><span className="h-2 w-2 rounded-xs" style={{ background: lk.groups.get(v.groupId)?.color }} />{lk.groups.get(v.groupId)?.name}</span>, sortValue: (v) => lk.groups.get(v.groupId)?.name },
+    {
+      key: 'group',
+      header: 'Grupa',
+      render: (v) => {
+        const gs = vehicleGroupIds(v).filter((g) => scope.groupIds.has(g)).map((g) => lk.groups.get(g)!).filter(Boolean);
+        return (
+          <span className="flex flex-col gap-0.5">
+            {gs.map((g) => <span key={g.id} className="inline-flex items-center gap-1.5"><span className="h-2 w-2 rounded-xs" style={{ background: g.color }} />{g.name}</span>)}
+            {scope.sharedVehicleIds.has(v.id) && <span className="text-xs text-violet-700 dark:text-violet-300">deljeno · {lk.customers.get(v.customerId)?.name}</span>}
+            {!scope.sharedVehicleIds.has(v.id) && (v.sharedGroupIds ?? []).some((g) => lk.groups.get(g)?.customerId !== v.customerId) && <span className="text-xs text-tertiary">deljeno sa drugom kompanijom</span>}
+          </span>
+        );
+      },
+      sortValue: (v) => lk.groups.get(v.groupId)?.name,
+    },
     { key: 'driver', header: 'Vozač', render: (v) => lk.empName(v.defaultDriverId), hideOnMobile: true },
     { key: 'odo', header: 'Kilometraža', render: (v) => fmtKm(positions[v.id]?.odometer ?? v.odometer, 0), sortValue: (v) => v.odometer, align: 'right' },
     { key: 'norm', header: 'Normativ', render: (v) => `${fmtNum(v.normative, 1)} L/100`, sortValue: (v) => v.normative, align: 'right', hideOnMobile: true },

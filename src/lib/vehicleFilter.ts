@@ -1,3 +1,4 @@
+import { inGroup } from '@/lib/scope';
 import type { Database, DeviceStatus, GpsDevice, InventoryItem, MaintenanceTask, Vehicle, VehicleLive, VehicleType } from '@/types';
 import { MIN_TREAD } from '@/lib/tires';
 
@@ -121,7 +122,7 @@ function expiry(date: string | null | undefined, horizonDays: number): 'valid' |
 }
 
 export function matchesFilter(v: Vehicle, f: VehicleFilter, x: VehicleFacts): boolean {
-  if (!any(f.groups, v.groupId) || !any(f.types, v.type)) return false;
+  if ((f.groups.length && !f.groups.some((g) => inGroup(v, g))) || !any(f.types, v.type)) return false;
   if (f.status && v.status !== f.status) return false;
 
   if (f.drivers.length) {

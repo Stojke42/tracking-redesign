@@ -4,6 +4,7 @@ import { Badge, Button, ProgressBar } from '@/components/ui';
 import { useLookups, useScope } from '@/hooks/useScope';
 import { useDb } from '@/store/db';
 import { useVehiclePhoto } from '@/components/media/Photos';
+import { vehicleGroupIds } from '@/lib/scope';
 import { useUi, todayStr } from '@/store/ui';
 import { VEHICLE_STATE_META, VEHICLE_TYPE_ICONS, VEHICLE_TYPE_LABELS } from '@/lib/labels';
 import { fmtKm, fmtNum, fmtRelative } from '@/lib/format';
@@ -56,7 +57,7 @@ export function VehicleInfoPopup({ v, live }: { v: Vehicle; live: VehicleLive })
         <Row icon={KeyRound} label="Kontakt" value={<Badge tone={live.ignition ? 'green' : 'slate'}>{live.ignition ? 'Uključen' : 'Isključen'}</Badge>} />
         <Row icon={Users} label="Vozač" value={empName(ident?.activeDriverId ?? v.defaultDriverId)} />
         <Row icon={Clock} label="Poslednji podatak" value={fmtRelative(live.lastUpdate)} />
-        <Row icon={Info} label="Grupa" value={groups.get(v.groupId)?.name ?? '—'} />
+        <Row icon={Info} label="Grupa" value={vehicleGroupIds(v).filter((g) => scope.groupIds.has(g)).map((g) => groups.get(g)?.name).join(', ') || '—'} />
         <Row icon={History} label="Kilometraža" value={fmtKm(live.odometer, 0)} />
         <div className="col-span-2">
           <div className="mb-1 flex items-center justify-between text-xs text-slate-500">

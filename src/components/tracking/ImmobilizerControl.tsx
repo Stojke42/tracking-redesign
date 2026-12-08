@@ -25,7 +25,7 @@ export function ImmobilizerControl({ vehicle: v, compact = false, className }: {
   const live = useLive((s) => s.positions[v.id]);
   const idents = useDb((s) => s.db.driverIdentifications);
   const setImmobilizer = useDb((s) => s.setImmobilizer);
-  if (!v.immobilizer || !scope.can('vehicles.immobilize') || !scope.vehicleIds.has(v.id)) return null;
+  if (!v.immobilizer || !scope.can('vehicles.immobilize') || !scope.vehicleIds.has(v.id) || scope.sharedVehicleIds.has(v.id)) return null;
 
   const driver = empName(idents.find((i) => i.vehicleId === v.id)?.activeDriverId ?? v.defaultDriverId);
   const delay = blockDelayReason(live?.state, live?.speed);

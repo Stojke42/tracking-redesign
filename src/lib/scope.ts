@@ -12,6 +12,14 @@ import type {
 } from '@/types';
 import { permissionsFor } from './permissions';
 
+/** Every group the vehicle appears in: its home group first, then groups it is shared into. */
+export function vehicleGroupIds(v: Pick<Vehicle, 'groupId' | 'sharedGroupIds'>): string[] {
+  return v.sharedGroupIds?.length ? [v.groupId, ...v.sharedGroupIds.filter((g) => g !== v.groupId)] : [v.groupId];
+}
+export function inGroup(v: Pick<Vehicle, 'groupId' | 'sharedGroupIds'>, groupId: string) {
+  return v.groupId === groupId || !!v.sharedGroupIds?.includes(groupId);
+}
+
 export interface Scope {
   user: DemoUser | null;
   employee: Employee | null;
@@ -23,6 +31,8 @@ export interface Scope {
   groupIds: Set<string>;
   vehicles: Vehicle[];
   vehicleIds: Set<string>;
+  /** Visible vehicles owned by another company (shared into one of this user's groups): view only. */
+  sharedVehicleIds: Set<string>;
   /** Vehicles that can be shown on the operational tracking map */
   trackableVehicleIds: Set<string>;
   employees: Employee[];
@@ -43,7 +53,7 @@ export function computeScope(db: Database, user: DemoUser | null, activeCustomer
   const perms = permissionsFor(user, employee);
   const can = (p: Permission) => perms.has(p);
   const empty: Scope = {
-    user, employee, perms, can, customers: [], customerIds: new Set(), groups: [], groupIds: new Set(), vehicles: [], vehicleIds: new Set(),
+    user, employee, perms, can, customers: [], customerIds: new Set(), groups: [], groupIds: new Set(), vehicles: [], vehicleIds: new Set(), sharedVehicleIds: new Set(),
     trackableVehicleIds: new Set(), employees: [], employeeIds: new Set(), devices: [], geofences: [], inventory: [], routeDriverFilter: null,
   };
   if (!user) return empty;
@@ -73,9 +83,20 @@ export function computeScope(db: Database, user: DemoUser | null, activeCustomer
   } else if (user.role === 'gps_integrator') {
     vehicles = db.vehicles.filter((v) => customerIds.has(v.customerId));
   } else {
-    vehicles = db.vehicles.filter((v) => groupIds.has(v.groupId));
+    // home group or a group the vehicle is shared into (possibly from another company)
+    const restricted = (user.role === 'fleet_admin' || user.role === 'fleet_manager') && employee;
+    const groupById = new Map(groups.map((g) => [g.id, g]));
+    vehicles = db.vehicles.filter((v) =>
+      vehicleGroupIds(v).some((gid) => {
+        const g = groupById.get(gid);
+        if (!g) return false;
+        // group-level matrix: fleet admins/managers can be limited to some vehicles of a group
+        return !restricted || !g.vehicleExclusions?.[employee!.id]?.includes(v.id);
+      }),
+    );
   }
   const vehicleIds = new Set(vehicles.map((v) => v.id));
+  const sharedVehicleIds = new Set(vehicles.filter((v) => !customerIds.has(v.customerId)).map((v) => v.id));
   const trackable = new Set(
     can('tracking.view') || user.role === 'driver'
       ? vehicles.filter((v) => v.gpsDeviceId && v.status === 'active').map((v) => v.id)
@@ -123,7 +144,7 @@ export function computeScope(db: Database, user: DemoUser | null, activeCustomer
     });
 
   return {
-    user, employee, perms, can, customers, customerIds, groups, groupIds, vehicles, vehicleIds, trackableVehicleIds: trackable,
+    user, employee, perms, can, customers, customerIds, groups, groupIds, vehicles, vehicleIds, sharedVehicleIds, trackableVehicleIds: trackable,
     employees, employeeIds, devices, geofences, inventory, routeDriverFilter: user.role === 'driver' ? user.employeeId : null,
   };
 }
