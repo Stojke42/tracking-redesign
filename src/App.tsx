@@ -7,6 +7,7 @@ import { TrackingPage } from '@/pages/TrackingPage';
 import { DashboardPage } from '@/pages/DashboardPage';
 import { ReportsPage } from '@/pages/reports/ReportsPage';
 import { GroupsPage } from '@/pages/GroupsPage';
+import { FuelPage } from '@/pages/FuelPage';
 import { GaragePage } from '@/pages/garage/GaragePage';
 import { VehicleDetailPage } from '@/pages/garage/VehicleDetailPage';
 import { GeofencesPage } from '@/pages/GeofencesPage';
@@ -34,6 +35,7 @@ export function App() {
           <Route path="/map" element={<TrackingPage />} />
           <Route path="/dashboard" element={<DashboardPage />} />
           <Route path="/reports" element={<ReportsPage />} />
+          <Route path="/fuel" element={<FuelPage />} />
           <Route path="/groups" element={<GroupsPage />} />
           <Route path="/garage" element={<GaragePage />} />
           <Route path="/garage/vehicles/:id" element={<VehicleDetailPage />} />

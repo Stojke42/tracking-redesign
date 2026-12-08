@@ -214,3 +214,19 @@ Demo nalozi su u `KORISNICKI-NALOZI.md`.
 - Kopija ima ljubičastu ikonicu i oznaku „i u grupi [glavna grupa]”.
   Kopija može da se prevuče dalje (premesti ili kopira), a dugme **×** je uklanja iz te grupe, dok vozilo ostaje u glavnoj grupi.
 - Ako je vozilo već u ciljnoj grupi, kopiranje nije ponuđeno. Ciljna grupa druge kompanije dozvoljava samo kopiranje, i to samo SuperAdmin nalogu.
+
+## Modul „Gorivo”
+
+- Nova stavka u meniju **Gorivo** (/fuel) prikazuje stanje goriva izabranih vozila kao izveštaj, bez mape. Vidljiva je svima koji imaju pristup izveštajima.
+- **Izbor vozila**: vozila i grupe biraju se iz polja sa pretragom i checkboxovima (bez izbora prikazuju se sva vozila).
+  Prikaz može da bude: sva vozila, ona za točenje ili ona ispod 20%. Izbor se pamti.
+- **Kartice**: ukupno gorivo u rezervoarima, broj vozila ispod 20%, broj vozila za točenje u naredna 2 dana,
+  prosečan domet i procena troška dopune do punog (prema prosečnoj ceni sa gorivnih kartica).
+- **Grafikon**: nivo goriva po vozilu, zeleno iznad 20% i crveno na 20% ili manje, sa isprekidanom linijom na 20%.
+  Klik na stubić otvara detalje.
+- **Tabela**: status vozila, nivo (% i L/kapacitet), stvarna potrošnja u poslednjih 30 dana u odnosu na normativ,
+  procena koliko još km može da pređe i koliko km do rezerve od 20%, koliko dana je dovoljno (prema prosečnoj dnevnoj kilometraži u poslednjih 14 dana),
+  poslednje točenje i preporuka: „Natočiti odmah”, „Natočiti uskoro” ili „Dovoljno goriva”. Izveštaj se izvozi u Excel, CSV ili PDF.
+- **Detalji vozila**: grafikon nivoa goriva u poslednjih 7 dana sa predikcijom do rezerve i do praznog rezervoara,
+  procenjeni datum praznog rezervoara, količina i cena dopune i poslednja točenja.
+- Vozila bez senzora goriva ili bez signala navedena su ispod tabele.
