@@ -40,12 +40,25 @@ import { RouteTable } from '@/components/tracking/RouteTable';
 import { MAINTENANCE_CATEGORY_LABELS, PRIORITY_LABELS, PRIORITY_TONE, TASK_STATUS_LABELS, VEHICLE_TYPE_ICONS, VEHICLE_TYPE_LABELS } from '@/lib/labels';
 import { fmtDate, fmtDateTime, fmtKm, fmtL, fmtNum, fmtRelative, fmtSigned } from '@/lib/format';
 import { toast } from '@/store/toast';
+import { PhotoViewer, useVehiclePhoto } from '@/components/media/Photos';
 import type { MaintenanceTask, Vehicle } from '@/types';
 
 type Tab = 'overview' | 'specs' | 'gps' | 'drivers' | 'routes' | 'fuel' | 'maintenance' | 'tires' | 'insurance' | 'equipment' | 'documents' | 'activity';
 
 export function VehicleIllustration({ v, className }: { v: Vehicle; className?: string }) {
+  const photo = useVehiclePhoto(v.id);
+  const [zoom, setZoom] = useState<number | null>(null);
   const Icon = VEHICLE_TYPE_ICONS[v.type];
+  if (photo)
+    return (
+      <>
+        <button type="button" onClick={() => setZoom(0)} className={cn('relative overflow-hidden rounded-xl bg-secondary ring-1 ring-secondary', className)} aria-label="Uvećaj sliku vozila" title="Slika iz brendiranja vozila">
+          <img src={photo} alt={`Vozilo ${v.registration}`} className="h-full w-full object-cover" />
+          <div className="absolute bottom-2 left-1/2 -translate-x-1/2 rounded-md bg-white px-2 py-0.5 font-mono text-xs font-bold tracking-wider text-navy-900 shadow-sm">{v.registration}</div>
+        </button>
+        <PhotoViewer photos={[photo]} index={zoom} onIndex={setZoom} title={`${v.registration} – ${v.name}`} />
+      </>
+    );
   const gradient = { car: 'from-sky-500 to-brand-700', van: 'from-brand-500 to-navy-700', truck: 'from-amber-500 to-orange-700', bus: 'from-emerald-500 to-teal-700', other: 'from-yellow-500 to-amber-700' }[v.type];
   return (
     <div className={cn('relative flex items-center justify-center overflow-hidden rounded-xl bg-linear-to-br text-white', gradient, className)}>

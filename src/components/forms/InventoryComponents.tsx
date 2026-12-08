@@ -10,6 +10,7 @@ import { CATEGORY_BY_ID, type CategoryConfig, type FieldDef } from '@/pages/gara
 import type { InventoryCategory, InventoryItem } from '@/types';
 import { SET_STATUS_LABELS } from '@/lib/tires';
 import { TIRE_POSITIONS } from '@/pages/garage/garageConfig';
+import { PhotoGallery, PhotoPicker } from '@/components/media/Photos';
 
 export function StatusBadge({ status }: { status: string }) {
   const m = INVENTORY_STATUS_LABELS[status] ?? { label: status, tone: 'slate' as const };
@@ -171,6 +172,11 @@ export function InventoryFormModal({ open, onClose, category, item, defaultVehic
             )}
           </Field>
         ))}
+        {cfg.photos && (
+          <Field label={category === 'defects' && /nezgoda|Oštećenje/.test(String(f.attributes.cause ?? '')) ? 'Fotografije oštećenja na vozilu' : cfg.photos.label} className="col-span-2">
+            <PhotoPicker value={f.photos ?? []} onChange={(photos) => setF((s) => ({ ...s, photos }))} max={cfg.photos.max} hint={cfg.photos.hint} />
+          </Field>
+        )}
         {isSet && !item && (
           <Field label="Broj novih guma u kompletu" hint="Gume se kreiraju sa podacima kompleta; kasnije ih možete izmeniti ili dodati postojeće sa lagera." className="col-span-2">
             <Select value={String(newTires)} onChange={(e) => setNewTires(Number(e.target.value))}>
@@ -225,6 +231,12 @@ export function InventoryDetailDrawer({ item, onClose, onEdit }: { item: Invento
           <div className="flex-1"><StatusBadge status={item.status} /></div>
           {cfg.hasValidity && <div className="text-right text-xs"><div className="text-slate-400">{cfg.validityLabel}</div><ValidityCell date={item.validUntil} /></div>}
         </div>
+        {cfg.photos && !!item.photos?.length && (
+          <div>
+            <div className="mb-2 text-xs font-semibold uppercase tracking-wider text-slate-400">{cfg.photos.label} ({item.photos.length})</div>
+            <PhotoGallery photos={item.photos} />
+          </div>
+        )}
         <KeyValue
           items={[
             { label: 'Identifikator', value: <span className="font-mono">{item.identifier}</span> },
@@ -279,7 +291,18 @@ export function InventoryList({ category, vehicleId, compact }: { category: Inve
   const rows = all.filter((i) => i.category === category && scopedIds.has(i.id) && (!vehicleId || i.vehicleId === vehicleId) && (!status || i.status === status) && (!vehicleFilter || i.vehicleId === vehicleFilter));
   const open = rows.find((r) => r.id === openId) ?? all.find((r) => r.id === openId) ?? null;
   const cols: Column<InventoryItem>[] = [
-    { key: 'name', header: 'Naziv', render: (i) => <span className="font-semibold text-primary">{i.name}</span>, sortValue: (i) => i.name },
+    {
+      key: 'name',
+      header: 'Naziv',
+      render: (i) => (
+        <span className="inline-flex items-center gap-2">
+          {cfg.photos && (i.photos?.length ? <img src={i.photos[0]} alt="" className="h-8 w-11 shrink-0 rounded-md object-cover ring-1 ring-secondary" /> : null)}
+          <span className="font-semibold text-primary">{i.name}</span>
+          {cfg.photos && (i.photos?.length ?? 0) > 1 && <span className="text-xs text-tertiary">+{i.photos!.length - 1}</span>}
+        </span>
+      ),
+      sortValue: (i) => i.name,
+    },
     { key: 'id', header: 'Identifikator', render: (i) => <span className="font-mono text-xs">{i.identifier}</span>, sortValue: (i) => i.identifier, hideOnMobile: true },
     ...(!vehicleId ? [{ key: 'veh', header: cfg.assignTo === 'vehicle' ? 'Vozilo' : 'Zaposleni', render: (i: InventoryItem) => (cfg.assignTo === 'vehicle' ? (i.vehicleId ? <b className="font-semibold">{lk.reg(i.vehicleId)}</b> : <span className="text-slate-400">—</span>) : lk.empName(i.employeeId)), sortValue: (i: InventoryItem) => (cfg.assignTo === 'vehicle' ? lk.reg(i.vehicleId) : lk.empName(i.employeeId)) }] : []),
     ...cfg.columns.slice(0, compact ? 1 : 3).map((k) => {

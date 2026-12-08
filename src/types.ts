@@ -344,6 +344,8 @@ export interface InventoryItem {
   attributes: Record<string, string | number | null>;
   /** Tires only: the tire set (komplet) this tire belongs to. */
   setId?: string | null;
+  /** Compressed JPEG data URLs (branding: photo of the branded vehicle; defects: damage photos). */
+  photos?: string[];
   history: InventoryHistory[];
   createdAt: string;
 }

@@ -3,6 +3,7 @@ import { Fuel, History, Info, KeyRound, Gauge, Clock, Users } from 'lucide-react
 import { Badge, Button, ProgressBar } from '@/components/ui';
 import { useLookups, useScope } from '@/hooks/useScope';
 import { useDb } from '@/store/db';
+import { useVehiclePhoto } from '@/components/media/Photos';
 import { useUi, todayStr } from '@/store/ui';
 import { VEHICLE_STATE_META, VEHICLE_TYPE_ICONS, VEHICLE_TYPE_LABELS } from '@/lib/labels';
 import { fmtKm, fmtNum, fmtRelative } from '@/lib/format';
@@ -17,6 +18,7 @@ export function VehicleInfoPopup({ v, live }: { v: Vehicle; live: VehicleLive })
   const setUi = useUi((s) => s.set);
   const ident = idents.find((i) => i.vehicleId === v.id);
   const Icon = VEHICLE_TYPE_ICONS[v.type];
+  const photo = useVehiclePhoto(v.id);
   const m = VEHICLE_STATE_META[live.state];
   const fuelPct = (live.fuel / v.tankCapacity) * 100;
   const openHistory = () => {
@@ -32,9 +34,16 @@ export function VehicleInfoPopup({ v, live }: { v: Vehicle; live: VehicleLive })
   return (
     <div className="w-[300px]">
       <div className="flex items-center gap-3 border-b border-slate-100 p-3.5 pr-8 dark:border-slate-800">
-        <div className="flex h-10 w-10 items-center justify-center rounded-xl text-white" style={{ background: m.color }}>
-          <Icon size={20} />
-        </div>
+        {photo ? (
+          <div className="relative shrink-0">
+            <img src={photo} alt="" className="h-10 w-14 rounded-xl object-cover ring-1 ring-secondary" />
+            <span className="absolute -right-1 -bottom-1 h-3.5 w-3.5 rounded-full ring-2 ring-white dark:ring-slate-900" style={{ background: m.color }} title={m.label} />
+          </div>
+        ) : (
+          <div className="flex h-10 w-10 items-center justify-center rounded-xl text-white" style={{ background: m.color }}>
+            <Icon size={20} />
+          </div>
+        )}
         <div className="min-w-0">
           <div className="text-[15px] font-bold text-primary">{v.registration}</div>
           <div className="truncate text-xs text-slate-500">

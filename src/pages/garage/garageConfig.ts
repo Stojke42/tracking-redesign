@@ -42,6 +42,8 @@ export interface CategoryConfig {
   assignTo: 'vehicle' | 'employee';
   fields: FieldDef[];
   columns: string[];
+  /** Records of this category can carry photos. */
+  photos?: { label: string; hint: string; max: number };
 }
 
 export const TIRE_POSITIONS = ['PL', 'PD', 'ZL', 'ZD', 'ZL spolja', 'ZL unutra', 'ZD unutra', 'ZD spolja', 'Rezerva'];
@@ -81,7 +83,8 @@ export const CATEGORIES: CategoryConfig[] = [
   },
   {
     id: 'defects', label: 'Kvarovi vozila', singular: 'Kvar', icon: TriangleAlert, color: '#dc2626', description: 'Prijavljeni kvarovi i status popravke', statuses: ['open', 'in_repair', 'resolved'], assignTo: 'vehicle',
-    fields: [F('severity', 'Ozbiljnost', 'select', { options: ['Nizak', 'Srednji', 'Visok'] }), F('reportedBy', 'Prijavio'), F('reportedAt', 'Datum prijave', 'date'), F('estimatedCost', 'Procena troška', 'number', { suffix: 'RSD' }), F('providerId', 'Servis / radionica', 'provider', { kinds: ['repair', 'service'] }), F('repairCost', 'Plaćeno za popravku', 'number', { suffix: 'RSD' }), F('repairedAt', 'Datum popravke', 'date')],
+    photos: { label: 'Fotografije kvara / oštećenja', hint: 'Kod nezgode dodajte slike oštećenja na vozilu.', max: 8 },
+    fields: [F('cause', 'Uzrok', 'select', { options: ['Kvar', 'Saobraćajna nezgoda', 'Oštećenje (parking, vandalizam)', 'Habanje'] }), F('severity', 'Ozbiljnost', 'select', { options: ['Nizak', 'Srednji', 'Visok'] }), F('reportedBy', 'Prijavio'), F('reportedAt', 'Datum prijave', 'date'), F('estimatedCost', 'Procena troška', 'number', { suffix: 'RSD' }), F('providerId', 'Servis / radionica', 'provider', { kinds: ['repair', 'service'] }), F('repairCost', 'Plaćeno za popravku', 'number', { suffix: 'RSD' }), F('repairedAt', 'Datum popravke', 'date')],
     columns: ['severity', 'reportedAt', 'providerId'],
   },
   {
@@ -96,6 +99,7 @@ export const CATEGORIES: CategoryConfig[] = [
   },
   {
     id: 'branding', label: 'Brendiranje', singular: 'Brendiranje', icon: Paintbrush, color: '#db2777', description: 'Folije, logotipi i oznake na vozilima', statuses: ['active', 'inactive'], assignTo: 'vehicle',
+    photos: { label: 'Slika brendiranog vozila', hint: 'Prva slika aktivnog brendiranja koristi se kao slika vozila.', max: 4 },
     fields: [F('providerId', 'Izvođač', 'provider', { kinds: ['branding'] }), F('appliedAt', 'Datum postavljanja', 'date'), F('cost', 'Trošak', 'number', { suffix: 'RSD' })],
     columns: ['providerId', 'appliedAt'],
   },

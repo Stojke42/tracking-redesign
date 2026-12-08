@@ -22,6 +22,7 @@ import { VehicleStatusBadge } from '@/components/tracking/VehicleTree';
 import { VEHICLE_TYPE_ICONS, VEHICLE_TYPE_LABELS } from '@/lib/labels';
 import { fmtKm, fmtNum } from '@/lib/format';
 import type { InventoryCategory, Vehicle } from '@/types';
+import { vehiclePhotoFrom } from '@/components/media/Photos';
 
 export function GaragePage() {
   const { category } = useParams();
@@ -178,6 +179,8 @@ function VehiclesList() {
   const [f, setF] = usePersistentFilter();
   const [filterOpen, setFilterOpen] = useState(false);
   const facts = useMemo(() => buildFacts(db, scope.vehicles, positions), [db, scope.vehicles, positions]);
+  const photos = useMemo(() => new Map(scope.vehicles.map((v) => [v.id, vehiclePhotoFrom(db.inventory, v.id)])), [db.inventory, scope.vehicles]);
+  const photoOf = (id: string) => photos.get(id) ?? null;
   const rows = scope.vehicles.filter((v) => matchesFilter(v, f, facts.get(v.id)!));
   const chips = activeFilters(f, { group: (id) => lk.groups.get(id)?.name ?? id, driver: (id) => lk.empName(id), typeLabel: (t) => VEHICLE_TYPE_LABELS[t] });
   const presets: { label: string; patch: Partial<VehicleFilter> }[] = [
@@ -212,7 +215,7 @@ function VehiclesList() {
         const I = VEHICLE_TYPE_ICONS[v.type];
         return (
           <div className="flex items-center gap-2.5">
-            <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-slate-100 text-slate-500 dark:bg-slate-800"><I size={16} /></div>
+            {photoOf(v.id) ? <img src={photoOf(v.id)!} alt="" className="h-8 w-11 shrink-0 rounded-lg object-cover ring-1 ring-secondary" /> : <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-slate-100 text-slate-500 dark:bg-slate-800"><I size={16} /></div>}
             <div>
               <div className="font-semibold text-primary">{v.registration}</div>
               <div className="text-xs text-slate-400">{v.name} · {v.year} · {VEHICLE_TYPE_LABELS[v.type]}</div>

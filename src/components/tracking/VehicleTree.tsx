@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { Building2, ChevronDown, ChevronRight, Filter, Search, X } from 'lucide-react';
-import { Checkbox, Input, Select, cn, Button } from '@/components/ui';
+import { Checkbox, Input, MultiSelect, cn, Button } from '@/components/ui';
 import { useScope } from '@/hooks/useScope';
 import { useLive } from '@/store/live';
 import { useUi } from '@/store/ui';
@@ -38,17 +38,33 @@ export function VehicleTree({ onFocus }: { onFocus?: (v: Vehicle) => void }) {
   const toggleVehicle = useUi((s) => s.toggleVehicle);
   const focusId = useUi((s) => s.focusVehicleId);
   const [q, setQ] = useState('');
-  const [type, setType] = useState<'' | VehicleType>('');
+  const [types, setTypes] = useState<VehicleType[]>([]);
+  const [groupIds, setGroupIds] = useState<string[]>([]);
   const [status, setStatus] = useState<StatusFilter>('all');
   const [collapsed, setCollapsed] = useState<Record<string, boolean>>({});
   const [showFilters, setShowFilters] = useState(false);
 
+  const nFilters = types.length + groupIds.length;
+  const typeOpts = useMemo(() => {
+    const n = new Map<string, number>();
+    scope.vehicles.forEach((v) => n.set(v.type, (n.get(v.type) ?? 0) + 1));
+    return (Object.keys(VEHICLE_TYPE_LABELS) as VehicleType[]).map((t) => ({ value: t, label: VEHICLE_TYPE_LABELS[t], hint: String(n.get(t) ?? 0) }));
+  }, [scope.vehicles]);
+  const groupOpts = useMemo(() => {
+    const multi = new Set(scope.groups.map((g) => g.customerId)).size > 1;
+    return scope.groups.map((g) => ({
+      value: g.id,
+      label: multi ? `${g.name} · ${customers.get(g.customerId)?.name ?? ''}` : g.name,
+      hint: String(scope.vehicles.filter((v) => v.groupId === g.id).length),
+    }));
+  }, [scope.groups, scope.vehicles, customers]);
   const stateOf = (v: Vehicle) => positions[v.id]?.state ?? 'nogps';
   const visible = useMemo(
     () =>
       scope.vehicles.filter((v) => {
         if (!matches(q, v.registration, v.name)) return false;
-        if (type && v.type !== type) return false;
+        if (types.length && !types.includes(v.type)) return false;
+        if (groupIds.length && !groupIds.includes(v.groupId)) return false;
         const st = stateOf(v);
         if (status === 'moving' && st !== 'moving') return false;
         if (status === 'parked' && st !== 'parked' && st !== 'idle') return false;
@@ -57,7 +73,7 @@ export function VehicleTree({ onFocus }: { onFocus?: (v: Vehicle) => void }) {
         return true;
       }),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [scope.vehicles, q, type, status, positions],
+    [scope.vehicles, q, types, groupIds, status, positions],
   );
   const selectable = (v: Vehicle) => scope.trackableVehicleIds.has(v.id);
   const allSelectable = visible.filter(selectable).map((v) => v.id);
@@ -78,13 +94,14 @@ export function VehicleTree({ onFocus }: { onFocus?: (v: Vehicle) => void }) {
     const byCustomer = new Map<string, { groupId: string; name: string; color: string; vehicles: Vehicle[] }[]>();
     for (const g of scope.groups) {
       const vs = visible.filter((v) => v.groupId === g.id).sort((a, b) => a.registration.localeCompare(b.registration));
-      if (!vs.length && (q || type || status !== 'all')) continue;
+      if (!vs.length && (q || nFilters || status !== 'all')) continue;
       const arr = byCustomer.get(g.customerId) ?? [];
       arr.push({ groupId: g.id, name: g.name, color: g.color, vehicles: vs });
       byCustomer.set(g.customerId, arr);
     }
     return Array.from(byCustomer.entries());
-  }, [scope.groups, visible, q, type, status]);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [scope.groups, visible, q, types, groupIds, status]);
 
   const setGroup = (ids: string[], on: boolean) => {
     const s = new Set(selected);
@@ -105,17 +122,21 @@ export function VehicleTree({ onFocus }: { onFocus?: (v: Vehicle) => void }) {
       <div className="space-y-2.5 border-b border-slate-100 p-3 dark:border-slate-800">
         <div className="flex gap-2">
           <Input icon={Search} inputSize="sm" placeholder="Registracija ili naziv…" value={q} onChange={(e) => setQ(e.target.value)} />
-          <Button size="icon-sm" variant={showFilters || type ? 'primary' : 'outline'} icon={Filter} onClick={() => setShowFilters(!showFilters)} title="Filter po tipu" />
+          <div className="relative shrink-0">
+            <Button size="icon-sm" variant={showFilters || nFilters ? 'primary' : 'outline'} icon={Filter} onClick={() => setShowFilters(!showFilters)} title="Filter po tipu i grupi vozila" aria-expanded={showFilters} />
+            {nFilters > 0 && <span className="pointer-events-none absolute -top-1.5 -right-1.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-red-500 px-1 text-[10px] font-semibold text-white">{nFilters}</span>}
+          </div>
         </div>
         {showFilters && (
-          <Select inputSize="sm" value={type} onChange={(e) => setType(e.target.value as VehicleType | '')}>
-            <option value="">Svi tipovi vozila</option>
-            {(Object.keys(VEHICLE_TYPE_LABELS) as VehicleType[]).map((t) => (
-              <option key={t} value={t}>
-                {VEHICLE_TYPE_LABELS[t]}
-              </option>
-            ))}
-          </Select>
+          <div className="space-y-2 rounded-lg bg-secondary p-2">
+            <MultiSelect inputSize="sm" options={typeOpts} value={types} onChange={(v) => setTypes(v as VehicleType[])} placeholder="Svi tipovi vozila – pretraži…" />
+            <MultiSelect inputSize="sm" options={groupOpts} value={groupIds} onChange={setGroupIds} placeholder="Sve grupe vozila – pretraži…" />
+            {nFilters > 0 && (
+              <button type="button" onClick={() => { setTypes([]); setGroupIds([]); }} className="inline-flex items-center gap-1 text-xs font-medium text-brand-secondary hover:underline">
+                <X size={12} />Poništi filter ({visible.length} od {scope.vehicles.length} vozila)
+              </button>
+            )}
+          </div>
         )}
         <div className="flex flex-wrap gap-1.5" role="group" aria-label="Filter po statusu">
           {chips.map((c) => (

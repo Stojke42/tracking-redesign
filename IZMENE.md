@@ -165,3 +165,15 @@ Demo nalozi su u `KORISNICKI-NALOZI.md`.
   Postojeći podaci su automatski povezani sa šifarnikom.
 - **„Troškovi po servisu”**: izveštaj koji pokazuje koliko je kom servisu plaćeno u izabranom periodu.
   Može da se filtrira po vrsti troška i vozilu; uz tabelu ide grafikon, a klik na servis otvara pojedinačne stavke. Izveštaj se izvozi u Excel, CSV ili PDF.
+
+## Filter tipa i grupe na mapi, slike brendiranja i kvarova
+
+- **Mapa → spisak vozila → dugme filtera**: tip vozila i grupa vozila biraju se iz padajuće liste sa checkboxovima.
+  U polje može da se kuca da bi se lakše pronašao tip ili grupa, a može da se izabere više stavki odjednom.
+  Uz svaku stavku piše broj vozila. Bedž na dugmetu pokazuje koliko je filtera aktivno, a „Poništi filter” ih briše.
+- **Brendiranje**: može da se doda do 4 slike brendiranog vozila. Prva slika najnovijeg aktivnog brendiranja postaje **slika vozila**:
+  na stranici vozila (klikom se uvećava), u spisku vozila u Garaži i u prozoru vozila na mapi.
+- **Kvarovi**: novo polje „Uzrok” (kvar, saobraćajna nezgoda, oštećenje, habanje) i do 8 fotografija.
+  Kod nezgode ili oštećenja polje se zove „Fotografije oštećenja na vozilu”.
+  Slike se vide u detaljima zapisa i otvaraju se u punoj veličini.
+- Slike se pre čuvanja smanjuju i kompresuju (oko 25–150 KB po slici). Ako je memorija pregledača skoro puna, aplikacija to javlja.

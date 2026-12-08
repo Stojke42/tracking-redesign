@@ -1,4 +1,4 @@
-import { forwardRef, useEffect, useMemo, useRef, useState, type InputHTMLAttributes, type ReactNode, type SelectHTMLAttributes, type TextareaHTMLAttributes } from 'react';
+import { forwardRef, useCallback, useEffect, useMemo, useRef, useState, type InputHTMLAttributes, type ReactNode, type SelectHTMLAttributes, type TextareaHTMLAttributes } from 'react';
 import { Calendar, Check, ChevronDown, Search, X } from 'lucide-react';
 import { addDays, format, startOfMonth, subDays } from 'date-fns';
 import { parseDate, parseTime, type CalendarDate } from '@internationalized/date';
@@ -278,7 +278,11 @@ export function MultiSelect({
   const [open, setOpen] = useState(false);
   const [q, setQ] = useState('');
   const ref = useRef<HTMLDivElement>(null);
-  useClickOutside(ref, () => setOpen(false), open);
+  const close = useCallback(() => {
+    setOpen(false);
+    setQ('');
+  }, []);
+  useClickOutside(ref, close, open);
   const filtered = useMemo(() => options.filter((o) => matches(q, o.label, o.hint, o.group)), [options, q]);
   const labelOf = (v: string) => options.find((o) => o.value === v)?.label ?? v;
   const toggle = (v: string) => onChange(value.includes(v) ? value.filter((x) => x !== v) : [...value, v]);
@@ -317,6 +321,7 @@ export function MultiSelect({
               setQ('');
             }
             if (e.key === 'Backspace' && !q && value.length) onChange(value.slice(0, -1));
+            if (e.key === 'Escape') close();
           }}
           placeholder={value.length ? '' : placeholder}
           className="min-w-[80px] flex-1 bg-transparent py-0.5 text-sm text-primary outline-hidden placeholder:text-placeholder"
