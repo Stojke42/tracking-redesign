@@ -8,6 +8,7 @@ export type Permission =
   | 'groups.view'
   | 'groups.manage'
   | 'vehicles.edit'
+  | 'vehicles.immobilize'
   | 'garage.view'
   | 'garage.manage'
   | 'geofences.view'
@@ -134,6 +135,14 @@ export interface Vehicle {
   maxLoadKg: number;
   registrationExpiry: string;
   notes: string;
+  /** Immobilizer wired to the GPS device output DOUT1. */
+  immobilizer?: boolean;
+  /** Immobilizer armed (ignition blocked). */
+  immobilizerActive?: boolean;
+  /** Block requested while the vehicle was moving / not reachable: applied as soon as it stops. */
+  immobilizerPending?: boolean;
+  immobilizerChangedAt?: string | null;
+  immobilizerChangedBy?: string | null;
 }
 
 export type DeviceStatus = 'online' | 'offline' | 'warning' | 'stock' | 'faulty';
@@ -339,6 +348,44 @@ export interface InventoryItem {
   createdAt: string;
 }
 
+export type ServiceKind = 'service' | 'repair' | 'tires' | 'fire' | 'branding' | 'other';
+
+/** Service provider registry entry (šifarnik servisa): workshops, tire shops, inspection companies… */
+export interface ServiceProvider {
+  id: string;
+  customerId: string;
+  name: string;
+  kinds: ServiceKind[];
+  city: string;
+  address: string;
+  phone: string;
+  email: string;
+  contactPerson: string;
+  taxId: string;
+  notes: string;
+  active: boolean;
+  createdAt: string;
+}
+
+/** One tire change: which set comes off, which goes on, where and when. */
+export interface TireChange {
+  id: string;
+  customerId: string;
+  vehicleId: string;
+  providerId: string | null;
+  fromSetId: string | null;
+  toSetId: string | null;
+  scheduledAt: string | null;
+  status: 'planned' | 'done' | 'cancelled';
+  notifiedAt: string | null;
+  notifiedEmployeeId: string | null;
+  completedAt: string | null;
+  completedBy: string | null;
+  cost: number | null;
+  notes: string;
+  createdAt: string;
+}
+
 export type MaintenanceCategory =
   | 'service'
   | 'oil_change'
@@ -487,6 +534,8 @@ export interface Database {
   driverIdentifications: DriverIdentification[];
   geofences: Geofence[];
   inventory: InventoryItem[];
+  serviceProviders: ServiceProvider[];
+  tireChanges: TireChange[];
   maintenance: MaintenanceTask[];
   alerts: AlertRule[];
   notifications: NotificationRecord[];

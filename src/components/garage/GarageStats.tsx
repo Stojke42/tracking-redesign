@@ -26,7 +26,7 @@ const ATTR_COSTS: Partial<Record<InventoryCategory, { amount: string; date: stri
   tire_sets: { amount: 'price', date: 'purchasedAt', title: 'Nabavka guma za komplete', what: 'kupljenih guma' },
   insurance: { amount: 'premium', date: 'validFrom', title: 'Premije osiguranja', what: 'polisa' },
   service_records: { amount: 'cost', date: 'date', title: 'Troškovi servisa', what: 'servisa' },
-  defects: { amount: 'estimatedCost', date: 'reportedAt', title: 'Procenjeni troškovi kvarova', what: 'kvarova' },
+  defects: { amount: 'repairCost', date: 'repairedAt', title: 'Plaćene popravke kvarova', what: 'popravki' },
   first_aid: { amount: 'price', date: 'purchasedAt', title: 'Nabavka kompleta prve pomoći', what: 'kompleta' },
   fire_equipment: { amount: 'inspectionCost', date: 'lastInspection', title: 'Pregledi PP aparata', what: 'pregleda' },
   branding: { amount: 'cost', date: 'appliedAt', title: 'Troškovi brendiranja', what: 'radova' },

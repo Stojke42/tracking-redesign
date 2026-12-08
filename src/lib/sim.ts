@@ -87,7 +87,7 @@ function liveFor(v: Vehicle, dev: GpsDevice | null, now: number, elapsed: number
     odometer: v.odometer,
     battery: 4.05 + ((n * 7) % 10) / 100,
     din: [false, false, false, false],
-    dout: [false, false],
+    dout: [!!(v.immobilizer && v.immobilizerActive), false],
     trail: [] as LatLng[],
   };
   if (!dev || v.status !== 'active') {
@@ -99,7 +99,11 @@ function liveFor(v: Vehicle, dev: GpsDevice | null, now: number, elapsed: number
       lastUpdate: now - (3 + (n % 5)) * 3600_000 - n * 61_000, parkedSince: last ? new Date(last.end).getTime() : null, extVoltage: heavy ? 23.9 : 11.6, gsm: 0, satellites: 0,
     };
   }
-  const path = MOVING_IDS.has(v.id) ? getPath(v.id) : null;
+  // a blocked vehicle (immobilizer armed) cannot start: it stays parked with the ignition off
+  const blocked = !!(v.immobilizer && v.immobilizerActive);
+  // demo: a driver asked to stop (block pending) parks about 45 s after the request
+  const stopping = !!(v.immobilizerPending && v.immobilizerChangedAt && now - new Date(v.immobilizerChangedAt).getTime() > 45_000);
+  const path = MOVING_IDS.has(v.id) && !blocked && !stopping ? getPath(v.id) : null;
   const lowVolt = dev.status === 'warning';
   if (path) {
     const kmPerSec = path.baseSpeed / 3600;
@@ -114,10 +118,10 @@ function liveFor(v: Vehicle, dev: GpsDevice | null, now: number, elapsed: number
     return {
       ...common, lat: p[0], lng: p[1], heading, speed, ignition: true, rpm: Math.round((heavy ? 850 : 950) + speed * (heavy ? 10 : 14) + Math.sin(elapsed + n) * 60),
       fuel: Math.round(fuel * 10) / 10, state: 'moving', lastUpdate: now - ((n * 3) % 9) * 1000, parkedSince: null, extVoltage: lowVolt ? 11.2 : heavy ? 27.9 : 14.1,
-      gsm: 3 + (n % 3), satellites: 10 + (n % 7), din: [true, false, false, heavy], dout: [false, false], trail, odometer: Math.round(v.odometer + traveled),
+      gsm: 3 + (n % 3), satellites: 10 + (n % 7), din: [true, false, false, heavy], dout: common.dout, trail, odometer: Math.round(v.odometer + traveled),
     };
   }
-  const idle = IDLE_IDS.has(v.id);
+  const idle = IDLE_IDS.has(v.id) && !blocked;
   return {
     ...common, lat: basePos[0], lng: basePos[1], heading: 0, speed: 0, ignition: idle, rpm: idle ? 780 + (n % 5) * 10 : 0, fuel: baseFuel,
     state: idle ? 'idle' : 'parked', lastUpdate: now - ((n * 11) % 50) * 1000 - 5000, parkedSince: last ? new Date(last.end).getTime() : now - 3600_000 * (n % 9 + 1),

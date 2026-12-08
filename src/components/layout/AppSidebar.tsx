@@ -1,3 +1,4 @@
+import { useState, type FocusEvent, type MouseEvent } from 'react';
 import { NavLink } from 'react-router-dom';
 import { ChevronsLeft, ChevronsRight } from 'lucide-react';
 import { useScope } from '@/hooks/useScope';
@@ -12,6 +13,22 @@ export function AppSidebar({ mobileOpen, onCloseMobile }: { mobileOpen: boolean;
   const role = scope.user?.role;
   const sections = NAV.map((s) => ({ ...s, items: s.items.filter((i) => scope.can(i.perm) && !(role && i.hideFor?.includes(role))) })).filter((s) => s.items.length);
   const showLabels = expanded || mobileOpen;
+  // Tooltip for the collapsed (icons only) menu. It is rendered in a fixed layer because the scrolling
+  // menu list clips anything that sticks out of it.
+  const [tip, setTip] = useState<{ label: string; top: number; left: number } | null>(null);
+  const tipProps = (label: string) =>
+    showLabels
+      ? {}
+      : {
+          onMouseEnter: (e: MouseEvent<HTMLElement>) => showTip(label, e.currentTarget),
+          onFocus: (e: FocusEvent<HTMLElement>) => showTip(label, e.currentTarget),
+          onMouseLeave: () => setTip(null),
+          onBlur: () => setTip(null),
+        };
+  const showTip = (label: string, el: HTMLElement) => {
+    const r = el.getBoundingClientRect();
+    setTip({ label, top: r.top + r.height / 2, left: r.right + 12 });
+  };
 
   return (
     <>
@@ -25,7 +42,7 @@ export function AppSidebar({ mobileOpen, onCloseMobile }: { mobileOpen: boolean;
           !mobileOpen && (expanded ? 'lg:w-64' : 'lg:w-[68px]'),
         )}
       >
-        <nav className="thin-scroll flex-1 overflow-y-auto overflow-x-hidden px-3 py-4">
+        <nav className="thin-scroll flex-1 overflow-y-auto overflow-x-hidden px-3 py-4" onScroll={() => setTip(null)}>
           {sections.map((s, si) => (
             <div key={s.id} className={cn(si > 0 && 'mt-5')}>
               {showLabels ? (
@@ -42,6 +59,7 @@ export function AppSidebar({ mobileOpen, onCloseMobile }: { mobileOpen: boolean;
                       end={it.to === '/driver' || it.to === '/technical'}
                       // When the menu is collapsed to icons, the label is still the link's accessible name.
                       aria-label={showLabels ? undefined : it.label}
+                      {...tipProps(it.label)}
                       className={({ isActive }) =>
                         cn(
                           'group relative flex h-10 items-center gap-3 rounded-md px-[11px] text-sm font-semibold transition duration-100 ease-linear outline-brand focus-visible:outline-2 focus-visible:outline-offset-2',
@@ -53,14 +71,6 @@ export function AppSidebar({ mobileOpen, onCloseMobile }: { mobileOpen: boolean;
                         <>
                           <it.icon size={20} className={cn('shrink-0', isActive ? 'text-fg-brand-primary' : 'text-fg-quaternary group-hover:text-fg-quaternary_hover')} aria-hidden />
                           {showLabels && <span className="truncate">{it.label}</span>}
-                          {!showLabels && (
-                            <span
-                              aria-hidden
-                              className="pointer-events-none absolute left-full z-50 ml-3 hidden whitespace-nowrap rounded-lg bg-primary-solid px-3 py-2 text-xs font-semibold text-white shadow-lg group-hover:block group-focus-visible:block"
-                            >
-                              {it.label}
-                            </span>
-                          )}
                         </>
                       )}
                     </NavLink>
@@ -76,6 +86,7 @@ export function AppSidebar({ mobileOpen, onCloseMobile }: { mobileOpen: boolean;
             onClick={toggle}
             aria-expanded={expanded}
             aria-label={expanded ? 'Skupi meni' : 'Proširi meni'}
+            {...tipProps('Proširi meni')}
             className="hidden h-10 w-full items-center gap-3 rounded-md px-[11px] text-sm font-semibold text-secondary outline-brand hover:bg-primary_hover focus-visible:outline-2 lg:flex"
           >
             {expanded ? <ChevronsLeft size={20} className="text-fg-quaternary" aria-hidden /> : <ChevronsRight size={20} className="text-fg-quaternary" aria-hidden />}
@@ -83,6 +94,15 @@ export function AppSidebar({ mobileOpen, onCloseMobile }: { mobileOpen: boolean;
           </button>
         </div>
       </aside>
+      {tip && !showLabels && (
+        <div
+          aria-hidden
+          style={{ top: tip.top, left: tip.left }}
+          className="pointer-events-none fixed z-1000 hidden -translate-y-1/2 whitespace-nowrap rounded-lg bg-primary-solid px-3 py-2 text-xs font-semibold text-white shadow-lg duration-100 animate-in fade-in lg:block"
+        >
+          {tip.label}
+        </div>
+      )}
     </>
   );
 }

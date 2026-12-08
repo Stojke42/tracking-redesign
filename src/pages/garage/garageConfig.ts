@@ -15,12 +15,14 @@ import {
   Wrench,
   type LucideIcon,
 } from 'lucide-react';
-import type { InventoryCategory } from '@/types';
+import type { InventoryCategory, ServiceKind } from '@/types';
 
 export interface FieldDef {
   key: string;
   label: string;
-  type: 'text' | 'number' | 'date' | 'select';
+  type: 'text' | 'number' | 'date' | 'select' | 'provider';
+  /** For type 'provider': which kinds of service providers the registry offers. */
+  kinds?: ServiceKind[];
   options?: string[];
   attr?: boolean;
   required?: boolean;
@@ -74,13 +76,13 @@ export const CATEGORIES: CategoryConfig[] = [
   },
   {
     id: 'service_records', label: 'Servisna istorija', singular: 'Servisni zapis', icon: Wrench, color: '#7c3aed', description: 'Izvršeni servisi i troškovi', statuses: ['completed'], assignTo: 'vehicle',
-    fields: [F('date', 'Datum servisa', 'date', { required: true }), F('km', 'Kilometraža', 'number', { suffix: 'km' }), F('provider', 'Servis'), F('cost', 'Trošak', 'number', { suffix: 'RSD' })],
-    columns: ['date', 'provider', 'cost'],
+    fields: [F('date', 'Datum servisa', 'date', { required: true }), F('km', 'Kilometraža', 'number', { suffix: 'km' }), F('providerId', 'Servis', 'provider', { kinds: ['service', 'repair'] }), F('cost', 'Trošak', 'number', { suffix: 'RSD' })],
+    columns: ['date', 'providerId', 'cost'],
   },
   {
     id: 'defects', label: 'Kvarovi vozila', singular: 'Kvar', icon: TriangleAlert, color: '#dc2626', description: 'Prijavljeni kvarovi i status popravke', statuses: ['open', 'in_repair', 'resolved'], assignTo: 'vehicle',
-    fields: [F('severity', 'Ozbiljnost', 'select', { options: ['Nizak', 'Srednji', 'Visok'] }), F('reportedBy', 'Prijavio'), F('reportedAt', 'Datum prijave', 'date'), F('estimatedCost', 'Procena troška', 'number', { suffix: 'RSD' })],
-    columns: ['severity', 'reportedBy', 'reportedAt'],
+    fields: [F('severity', 'Ozbiljnost', 'select', { options: ['Nizak', 'Srednji', 'Visok'] }), F('reportedBy', 'Prijavio'), F('reportedAt', 'Datum prijave', 'date'), F('estimatedCost', 'Procena troška', 'number', { suffix: 'RSD' }), F('providerId', 'Servis / radionica', 'provider', { kinds: ['repair', 'service'] }), F('repairCost', 'Plaćeno za popravku', 'number', { suffix: 'RSD' }), F('repairedAt', 'Datum popravke', 'date')],
+    columns: ['severity', 'reportedAt', 'providerId'],
   },
   {
     id: 'first_aid', label: 'Prva pomoć', singular: 'Komplet prve pomoći', icon: HeartPulse, color: '#e11d48', description: 'Kompleti prve pomoći i rok trajanja', statuses: ['active', 'expired'], hasValidity: true, validityLabel: 'Rok trajanja', assignTo: 'vehicle',
@@ -89,13 +91,13 @@ export const CATEGORIES: CategoryConfig[] = [
   },
   {
     id: 'fire_equipment', label: 'Protivpožarna oprema', singular: 'PP aparat', icon: FireExtinguisher, color: '#ea580c', description: 'PP aparati i periodični pregledi', statuses: ['active', 'expired'], hasValidity: true, validityLabel: 'Sledeći pregled', assignTo: 'vehicle',
-    fields: [F('type', 'Tip aparata', 'select', { options: ['S-1 (prah)', 'S-2 (prah)', 'S-6 (prah)', 'CO2-2'] }), F('lastInspection', 'Poslednji pregled', 'date'), F('inspector', 'Servis')],
+    fields: [F('type', 'Tip aparata', 'select', { options: ['S-1 (prah)', 'S-2 (prah)', 'S-6 (prah)', 'CO2-2'] }), F('lastInspection', 'Poslednji pregled', 'date'), F('providerId', 'Servis', 'provider', { kinds: ['fire'] }), F('inspectionCost', 'Cena pregleda', 'number', { suffix: 'RSD' })],
     columns: ['type', 'lastInspection'],
   },
   {
     id: 'branding', label: 'Brendiranje', singular: 'Brendiranje', icon: Paintbrush, color: '#db2777', description: 'Folije, logotipi i oznake na vozilima', statuses: ['active', 'inactive'], assignTo: 'vehicle',
-    fields: [F('supplier', 'Izvođač'), F('appliedAt', 'Datum postavljanja', 'date'), F('cost', 'Trošak', 'number', { suffix: 'RSD' })],
-    columns: ['supplier', 'appliedAt'],
+    fields: [F('providerId', 'Izvođač', 'provider', { kinds: ['branding'] }), F('appliedAt', 'Datum postavljanja', 'date'), F('cost', 'Trošak', 'number', { suffix: 'RSD' })],
+    columns: ['providerId', 'appliedAt'],
   },
   {
     id: 'rfid_cards', label: 'RFID kartice', singular: 'RFID kartica', icon: Nfc, color: '#0f2147', description: 'Kartice za identifikaciju vozača', statuses: ['active', 'stock', 'blocked'], assignTo: 'employee',

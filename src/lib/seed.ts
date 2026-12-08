@@ -15,6 +15,8 @@ import tollRaw from '@/data/toll-passes.json';
 import fuelTxRaw from '@/data/fuel-transactions.json';
 import geofences from '@/data/geofences.json';
 import inventory from '@/data/inventory.json';
+import serviceProviders from '@/data/service-providers.json';
+import tireChanges from '@/data/tire-changes.json';
 import maintenance from '@/data/maintenance.json';
 import alerts from '@/data/alerts.json';
 import notifications from '@/data/notifications.json';
@@ -82,6 +84,8 @@ export function createSeedDb(): Database {
     driverIdentifications,
     geofences,
     inventory,
+    serviceProviders,
+    tireChanges,
     maintenance,
     alerts,
     notifications,
@@ -102,6 +106,8 @@ export const SEED_IDS: Record<string, Set<string>> = {
   gpsDevices: idsOf(gpsDevices),
   driverIdentifications: new Set((driverIdentifications as { vehicleId: string }[]).map((x) => x.vehicleId)),
   inventory: idsOf(inventory),
+  serviceProviders: idsOf(serviceProviders),
+  tireChanges: idsOf(tireChanges),
   maintenance: idsOf(maintenance),
   notifications: idsOf(notifications),
   reportTemplates: idsOf(reportTemplates),
@@ -128,10 +134,18 @@ export function shiftDb(db: Database, days: number, touched?: ReadonlySet<string
     i.validUntil = sh(i.validUntil);
     i.createdAt = sh(i.createdAt)!;
     i.history.forEach((h) => (h.date = sh(h.date)!));
-    for (const k of ['date', 'validFrom', 'reportedAt', 'lastInspection', 'appliedAt', 'issuedAt', 'purchasedAt']) {
+    for (const k of ['date', 'validFrom', 'reportedAt', 'lastInspection', 'appliedAt', 'issuedAt', 'purchasedAt', 'repairedAt']) {
       const v = i.attributes[k];
       if (typeof v === 'string' && /^\d{4}-\d{2}-\d{2}T/.test(v)) i.attributes[k] = sh(v);
     }
+  });
+  (db.serviceProviders ?? []).forEach((p) => may('serviceProviders', p.id) && (p.createdAt = sh(p.createdAt)!));
+  (db.tireChanges ?? []).forEach((c) => {
+    if (!may('tireChanges', c.id)) return;
+    c.scheduledAt = sh(c.scheduledAt);
+    c.notifiedAt = sh(c.notifiedAt);
+    c.completedAt = sh(c.completedAt);
+    c.createdAt = sh(c.createdAt)!;
   });
   db.maintenance.forEach((m) => {
     if (!may('maintenance', m.id)) return;

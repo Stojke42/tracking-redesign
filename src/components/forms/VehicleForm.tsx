@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Car } from 'lucide-react';
-import { Button, Field, Input, Modal, Select, Textarea } from '@/components/ui';
+import { Button, Field, Input, Modal, Select, Switch, Textarea } from '@/components/ui';
 import { useDb } from '@/store/db';
 import { useScope } from '@/hooks/useScope';
 import { toast } from '@/store/toast';
@@ -11,7 +11,7 @@ import type { Vehicle, VehicleType } from '@/types';
 const empty = (customerId: string, groupId: string): Vehicle => ({
   id: '', customerId, groupId, registration: '', name: '', type: 'car', make: '', model: '', year: new Date().getFullYear(), vin: '', color: 'Bela', fuelType: 'Dizel',
   tankCapacity: 50, normative: 6, odometer: 0, defaultDriverId: null, status: 'active', gpsDeviceId: null, speedLimit: 130, engine: '', power: 0, seats: 5, maxLoadKg: 500,
-  registrationExpiry: new Date(Date.now() + 300 * 86400000).toISOString(), notes: '',
+  registrationExpiry: new Date(Date.now() + 300 * 86400000).toISOString(), notes: '', immobilizer: false, immobilizerActive: false,
 });
 
 export function VehicleFormModal({ open, onClose, vehicle, defaultGroupId, onSaved }: { open: boolean; onClose: () => void; vehicle?: Vehicle | null; defaultGroupId?: string; onSaved?: (v: Vehicle) => void }) {
@@ -101,6 +101,15 @@ export function VehicleFormModal({ open, onClose, vehicle, defaultGroupId, onSav
         <Field label="Registracija važi do"><Input type="date" value={f.registrationExpiry.slice(0, 10)} onChange={(e) => e.target.value && set('registrationExpiry', new Date(e.target.value).toISOString())} /></Field>
         <Field label="Status">
           <Select value={f.status} onChange={(e) => set('status', e.target.value as Vehicle['status'])}><option value="active">Aktivno</option><option value="inactive">Neaktivno (van upotrebe)</option></Select>
+        </Field>
+        <Field label="Imobilizator (DOUT1)" className="col-span-2 md:col-span-3">
+          <div className="flex flex-wrap items-center gap-x-6 gap-y-2 pt-1">
+            <Switch checked={!!f.immobilizer} onChange={(on) => setF((s) => ({ ...s, immobilizer: on, ...(on ? {} : { immobilizerActive: false, immobilizerPending: false }) }))} label="Imobilizator ugrađen" />
+            <span className="text-xs text-tertiary">
+              {f.immobilizerActive ? 'Vozilo je trenutno blokirano. ' : f.immobilizerPending ? 'Blokada je na čekanju. ' : ''}
+              Blokada i odblokiranje se rade dugmetom „Blokiraj vozilo” na stranici vozila ili na mapi.
+            </span>
+          </div>
         </Field>
         <Field label="Napomena" className="col-span-2 md:col-span-3"><Textarea value={f.notes} onChange={(e) => set('notes', e.target.value)} rows={2} /></Field>
       </div>

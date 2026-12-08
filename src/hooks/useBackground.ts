@@ -25,7 +25,13 @@ export function useLiveSimulation() {
     const run = (force = false) => {
       const { db } = useDb.getState();
       if (!force && !db.settings.liveSimulation) return;
-      useLive.getState().setPositions(computeLive(db, Date.now(), db.settings.simulationSpeed));
+      const positions = computeLive(db, Date.now(), db.settings.simulationSpeed);
+      useLive.getState().setPositions(positions);
+      // a queued immobilizer block runs once the vehicle stands still and its device reports
+      for (const v of db.vehicles) {
+        const p = positions[v.id];
+        if (v.immobilizerPending && p && (p.state === 'parked' || p.state === 'idle') && p.speed === 0) useDb.getState().applyPendingBlock(v.id);
+      }
       tick++;
       if (db.settings.alertSimulation && db.settings.liveSimulation && tick % 22 === 0) simulateAlert();
     };

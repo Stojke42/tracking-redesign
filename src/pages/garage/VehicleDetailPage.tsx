@@ -28,6 +28,8 @@ import { useDb } from '@/store/db';
 import { useLive } from '@/store/live';
 import { useUi } from '@/store/ui';
 import { VehicleFormModal } from '@/components/forms/VehicleForm';
+import { ImmobilizerControl } from '@/components/tracking/ImmobilizerControl';
+import { TireChangesView } from '@/components/garage/TireChanges';
 import { TireSetsView, TiresList } from '@/components/forms/TireComponents';
 import { InventoryList } from '@/components/forms/InventoryComponents';
 import { MaintenanceTaskModal } from '@/components/forms/MaintenanceTaskModal';
@@ -144,6 +146,7 @@ function VehicleDetail({ v }: { v: Vehicle }) {
               {scope.can('tracking.view') && v.gpsDeviceId && <Button size="sm" variant="outline" icon={MapPin} onClick={showOnMap}>Prikaži na mapi</Button>}
               {scope.can('maintenance.manage') && <Button size="sm" variant="outline" icon={Wrench} onClick={() => setTaskModal('new')}>Novi servisni zadatak</Button>}
               {scope.can('devices.manage') && <Button size="sm" variant="outline" icon={Link2} onClick={() => setAssign(true)}>{device ? 'Zameni GPS uređaj' : 'Dodeli GPS uređaj'}</Button>}
+              <ImmobilizerControl vehicle={v} />
             </div>
           </div>
         </div>
@@ -279,6 +282,7 @@ function VehicleDetail({ v }: { v: Vehicle }) {
             <p className="mb-3 text-sm text-tertiary">Na vozilu može biti montiran samo jedan komplet; ostali vezani kompleti su demontirani.</p>
             <TireSetsView vehicleId={v.id} />
           </div>
+          <Card><CardHeader title="Zamena guma" subtitle="Zakazane i izvršene zamene kompleta za ovo vozilo" /><TireChangesView vehicleId={v.id} /></Card>
           <Card><CardHeader title="Gume na vozilu i u vezanim kompletima" /><TiresList vehicleId={v.id} /></Card>
         </div>
       )}

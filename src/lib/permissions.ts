@@ -1,7 +1,7 @@
 import type { DemoUser, Employee, Permission, RoleKey } from '@/types';
 
 const ALL: Permission[] = [
-  'tracking.view', 'routes.view', 'reports.view', 'dashboard.view', 'groups.view', 'groups.manage', 'vehicles.edit', 'garage.view',
+  'tracking.view', 'routes.view', 'reports.view', 'dashboard.view', 'groups.view', 'groups.manage', 'vehicles.edit', 'vehicles.immobilize', 'garage.view',
   'garage.manage', 'geofences.view', 'geofences.manage', 'employees.view', 'employees.manage', 'privateLocations.view', 'alerts.view',
   'alerts.manage', 'autoreports.manage', 'maintenance.view', 'maintenance.manage', 'customers.manage', 'users.manage', 'devices.view',
   'devices.manage', 'telemetry.view', 'settings.manage',
@@ -11,7 +11,7 @@ export const ROLE_PERMISSIONS: Record<RoleKey, Permission[]> = {
   superadmin: ALL,
   customer_admin: ALL.filter((p) => p !== 'customers.manage' && p !== 'devices.manage'),
   fleet_admin: [
-    'tracking.view', 'routes.view', 'reports.view', 'dashboard.view', 'groups.view', 'groups.manage', 'vehicles.edit', 'garage.view',
+    'tracking.view', 'routes.view', 'reports.view', 'dashboard.view', 'groups.view', 'groups.manage', 'vehicles.edit', 'vehicles.immobilize', 'garage.view',
     'garage.manage', 'geofences.view', 'geofences.manage', 'employees.view', 'employees.manage', 'privateLocations.view', 'alerts.view',
     'alerts.manage', 'autoreports.manage', 'maintenance.view', 'maintenance.manage', 'telemetry.view',
   ],
@@ -22,7 +22,7 @@ export const ROLE_PERMISSIONS: Record<RoleKey, Permission[]> = {
 
 /** Permissions an administrator may grant individually on top of a role. */
 export const GRANTABLE_PERMISSIONS: Permission[] = [
-  'vehicles.edit', 'groups.manage', 'garage.manage', 'geofences.manage', 'maintenance.manage', 'alerts.manage', 'autoreports.manage', 'employees.view', 'privateLocations.view',
+  'vehicles.edit', 'vehicles.immobilize', 'groups.manage', 'garage.manage', 'geofences.manage', 'maintenance.manage', 'alerts.manage', 'autoreports.manage', 'employees.view', 'privateLocations.view',
 ];
 
 export const PERMISSION_LABELS: Record<Permission, string> = {
@@ -33,6 +33,7 @@ export const PERMISSION_LABELS: Record<Permission, string> = {
   'groups.view': 'Pregled grupa vozila',
   'groups.manage': 'Upravljanje grupama',
   'vehicles.edit': 'Izmena vozila',
+  'vehicles.immobilize': 'Blokada vozila (imobilizator)',
   'garage.view': 'Pregled garaže',
   'garage.manage': 'Upravljanje inventarom',
   'geofences.view': 'Pregled specijalnih lokacija',

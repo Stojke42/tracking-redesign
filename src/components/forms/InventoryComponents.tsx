@@ -27,18 +27,29 @@ export function ValidityCell({ date }: { date: string | null }) {
   );
 }
 
-const fmtAttr = (f: FieldDef, v: unknown) => {
+const fmtAttr = (f: FieldDef, v: unknown, providerName?: (id: string) => string) => {
   if (v === null || v === undefined || v === '') return '—';
+  if (f.type === 'provider') return providerName?.(String(v)) ?? String(v);
   if (f.type === 'date') return fmtDate(String(v));
   if (f.type === 'number') return `${fmtNum(Number(v), f.suffix === 'mm' ? 1 : 0)}${f.suffix ? ` ${f.suffix}` : ''}`;
   return String(v);
 };
+
+/** Service provider id → name, from the registry. */
+export function useProviderName() {
+  const providers = useDb((s) => s.db.serviceProviders);
+  return useMemo(() => {
+    const m = new Map(providers.map((p) => [p.id, p.name]));
+    return (id: string) => (id ? m.get(id) ?? '—' : '—');
+  }, [providers]);
+}
 
 export function InventoryFormModal({ open, onClose, category, item, defaultVehicleId, defaultSetId }: { open: boolean; onClose: () => void; category: InventoryCategory; item?: InventoryItem | null; defaultVehicleId?: string; defaultSetId?: string }) {
   const cfg = CATEGORY_BY_ID[category];
   const scope = useScope();
   const upsert = useDb((s) => s.upsert);
   const inventory = useDb((s) => s.db.inventory);
+  const providers = useDb((s) => s.db.serviceProviders);
   const isTire = category === 'tires';
   const isSet = category === 'tire_sets';
   const sets = useMemo(() => (isTire ? inventory.filter((i) => i.category === 'tire_sets' && scope.inventory.some((x) => x.id === i.id)) : []), [isTire, inventory, scope.inventory]);
@@ -141,7 +152,14 @@ export function InventoryFormModal({ open, onClose, category, item, defaultVehic
         )}
         {cfg.fields.map((fd) => (
           <Field key={fd.key} label={`${fd.label}${fd.suffix ? ` (${fd.suffix})` : ''}`} required={fd.required} error={touched && fd.required && !f.attributes[fd.key] ? 'Obavezno polje' : null}>
-            {fd.type === 'select' ? (
+            {fd.type === 'provider' ? (
+              <Select value={String(f.attributes[fd.key] ?? '')} onChange={(e) => setAttr(fd.key, e.target.value || null)}>
+                <option value="">— izaberite iz šifarnika servisa —</option>
+                {providers
+                  .filter((p) => p.customerId === (scope.vehicles.find((v) => v.id === f.vehicleId)?.customerId ?? f.customerId) && (p.active || p.id === f.attributes[fd.key]) && (!fd.kinds || p.kinds.some((k) => fd.kinds!.includes(k))))
+                  .map((p) => <option key={p.id} value={p.id}>{p.name}{p.city ? ` – ${p.city}` : ''}</option>)}
+              </Select>
+            ) : fd.type === 'select' ? (
               <Select value={String(f.attributes[fd.key] ?? '')} onChange={(e) => setAttr(fd.key, e.target.value)}>
                 <option value="">—</option>
                 {(fd.key === 'position' && isTire ? TIRE_POSITIONS : fd.options!).map((o) => <option key={o}>{o}</option>)}
@@ -167,6 +185,7 @@ export function InventoryFormModal({ open, onClose, category, item, defaultVehic
 
 export function InventoryDetailDrawer({ item, onClose, onEdit }: { item: InventoryItem | null; onClose: () => void; onEdit: (i: InventoryItem) => void }) {
   const scope = useScope();
+  const providerName = useProviderName();
   const lk = useLookups();
   const upsert = useDb((s) => s.upsert);
   const remove = useDb((s) => s.remove);
@@ -212,7 +231,7 @@ export function InventoryDetailDrawer({ item, onClose, onEdit }: { item: Invento
             { label: cfg.assignTo === 'vehicle' ? 'Vozilo' : 'Zaposleni', value: cfg.assignTo === 'vehicle' ? (item.vehicleId ? lk.reg(item.vehicleId) : 'Nije dodeljeno') : lk.empName(item.employeeId) },
             { label: 'Klijent', value: lk.customers.get(item.customerId)?.name },
             { label: 'Kreirano', value: fmtDate(item.createdAt) },
-            ...cfg.fields.map((fd) => ({ label: fd.label, value: fmtAttr(fd, item.attributes[fd.key]) })),
+            ...cfg.fields.map((fd) => ({ label: fd.label, value: fmtAttr(fd, item.attributes[fd.key], providerName) })),
           ]}
         />
         {cfg.assignTo === 'vehicle' && canManage && (
@@ -251,6 +270,7 @@ export function InventoryList({ category, vehicleId, compact }: { category: Inve
   const scope = useScope();
   const lk = useLookups();
   const all = useDb((s) => s.db.inventory);
+  const providerName = useProviderName();
   const [status, setStatus] = useState('');
   const [vehicleFilter, setVehicleFilter] = useState('');
   const [openId, setOpenId] = useState<string | null>(null);
@@ -264,7 +284,7 @@ export function InventoryList({ category, vehicleId, compact }: { category: Inve
     ...(!vehicleId ? [{ key: 'veh', header: cfg.assignTo === 'vehicle' ? 'Vozilo' : 'Zaposleni', render: (i: InventoryItem) => (cfg.assignTo === 'vehicle' ? (i.vehicleId ? <b className="font-semibold">{lk.reg(i.vehicleId)}</b> : <span className="text-slate-400">—</span>) : lk.empName(i.employeeId)), sortValue: (i: InventoryItem) => (cfg.assignTo === 'vehicle' ? lk.reg(i.vehicleId) : lk.empName(i.employeeId)) }] : []),
     ...cfg.columns.slice(0, compact ? 1 : 3).map((k) => {
       const fd = cfg.fields.find((x) => x.key === k)!;
-      return { key: k, header: fd.label, render: (i: InventoryItem) => fmtAttr(fd, i.attributes[k]), sortValue: (i: InventoryItem) => (i.attributes[k] as string | number) ?? null, hideOnMobile: true };
+      return { key: k, header: fd.label, render: (i: InventoryItem) => fmtAttr(fd, i.attributes[k], providerName), sortValue: (i: InventoryItem) => (fd.type === 'provider' ? providerName(String(i.attributes[k] ?? '')) : (i.attributes[k] as string | number) ?? null), hideOnMobile: true };
     }),
     ...(cfg.hasValidity ? [{ key: 'valid', header: cfg.validityLabel ?? 'Važi do', render: (i: InventoryItem) => <ValidityCell date={i.validUntil} />, sortValue: (i: InventoryItem) => i.validUntil }] : []),
     { key: 'status', header: 'Status', render: (i) => <StatusBadge status={i.status} />, sortValue: (i) => i.status },
@@ -276,7 +296,7 @@ export function InventoryList({ category, vehicleId, compact }: { category: Inve
         columns={cols}
         rowKey={(i) => i.id}
         onRowClick={(i) => setOpenId(i.id)}
-        searchText={(i) => `${i.name} ${i.identifier} ${lk.reg(i.vehicleId)} ${Object.values(i.attributes).join(' ')}`}
+        searchText={(i) => `${i.name} ${i.identifier} ${lk.reg(i.vehicleId)} ${Object.entries(i.attributes).map(([k, v]) => (k === 'providerId' ? providerName(String(v ?? '')) : v)).join(' ')}`}
         pageSize={compact ? 8 : 15}
         dense
         toolbar={

@@ -947,6 +947,98 @@ const tollPasses = []; const fuelTransactions = [];
   for (const e of employees) e.workSchedule = special[e.id] ?? { days: MON_FRI, from: '08:00', to: '16:00' };
 }
 
+// ---------- Immobilizer (DOUT1) ----------
+{
+  const installed = new Set(['v1', 'v3', 'v4', 'v5', 'v8', 'v10', 'v11', 'v13', 'v14', 'v16', 'v17', 'v19', 'v20', 'v23', 'v24', 'v25', 'v26', 'v28', 'v30', 'v33', 'v34', 'v37', 'v38']);
+  // armed = ignition blocked; only parked vehicles
+  const armed = new Set(['v5', 'v11', 'v25', 'v38']);
+  for (const v of vehicles) {
+    v.immobilizer = installed.has(v.id);
+    v.immobilizerActive = armed.has(v.id);
+  }
+}
+
+// ---------- Service providers registry (šifarnik servisa) and tire changes ----------
+// Own RNG, so everything generated above stays identical.
+const serviceProviders = []; const tireChanges = [];
+{
+  let s4 = 41057;
+  const r4 = () => { s4 |= 0; s4 = (s4 + 0x6d2b79f5) | 0; let t = Math.imul(s4 ^ (s4 >>> 15), 1 | s4); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+  const ri = (a, b) => Math.floor(a + r4() * (b - a + 1));
+  const pk = (arr) => arr[Math.floor(r4() * arr.length)];
+  let pN = 1;
+  const created = iso(dayAt(-720, 9));
+  const P = (customerId, name, kinds, city, address, phone, email, contactPerson, taxId, notes = '') => {
+    const p = { id: `sp${pN++}`, customerId, name, kinds, city, address, phone, email, contactPerson, taxId, notes, active: true, createdAt: created };
+    serviceProviders.push(p);
+    return p;
+  };
+  P('c1', 'Vulkanizer Topola', ['tires'], 'Bačka Topola', 'Maršala Tita 88', '+381 24 711 205', 'vulkanizer.topola@gmail.com', 'Zoltan Kiš', '104512887', 'Čuvanje kompleta guma – sezonsko skladištenje');
+  P('c1', 'Gume Plus Subotica', ['tires'], 'Subotica', 'Segedinski put 41', '+381 24 555 310', 'servis@gumeplus.rs', 'Petar Ivković', '106223415');
+  P('c1', 'AutoCentar Topola', ['service', 'repair', 'tires'], 'Bačka Topola', 'Industrijska zona bb', '+381 24 715 900', 'servis@autocentar-topola.rs', 'Saša Babić', '102947731', 'Ovlašćeni servis Škoda / VW');
+  P('c1', 'Servis partner Sombor', ['service', 'repair'], 'Sombor', 'Apatinski put 15', '+381 25 434 120', 'prijem@servispartner.rs', 'Goran Lazić', '103881204');
+  P('c1', 'Euro Truck Servis Subotica', ['service', 'repair', 'tires'], 'Subotica', 'Bajski put 210', '+381 24 620 450', 'truck@eurotruck.rs', 'Attila Nagy', '105330981', 'Teretna vozila i autobusi');
+  P('c1', 'Interni servis', ['service', 'repair'], 'Bačka Topola', 'Glavna 12 – radionica', '+381 24 715 401', 'radionica@sat-trakt.rs', 'Ištvan Lajbi', '100938214', 'Sopstvena radionica');
+  P('c1', 'Vatrospas d.o.o.', ['fire'], 'Novi Sad', 'Futoški put 93', '+381 21 640 220', 'pregledi@vatrospas.rs', 'Milica Jović', '101774932', 'Periodični pregled PP aparata');
+  P('c1', 'Grafo Print Subotica', ['branding'], 'Subotica', 'Matka Vukovića 7', '+381 24 528 001', 'info@grafoprint.rs', 'Nemanja Kovač', '107001244');
+  P('c1', 'Reklam Studio NS', ['branding'], 'Novi Sad', 'Bulevar oslobođenja 102', '+381 21 472 330', 'studio@reklam.rs', 'Ana Popov', '108230551');
+  P('c1', 'Šlep služba Ekspres', ['other'], 'Bačka Topola', 'Novosadski put 3', '+381 63 802 4400', 'slep.ekspres@gmail.com', 'Dragan Ilić', '109554210', 'Šlepovanje 0–24h');
+  P('c2', 'Vulkanizer Liman', ['tires'], 'Novi Sad', 'Bulevar cara Lazara 56', '+381 21 450 112', 'vulkanizer.liman@gmail.com', 'Bojan Marić', '106990127');
+  P('c2', 'Truck Centar Novi Sad', ['service', 'repair', 'tires'], 'Novi Sad', 'Rumenački put 120', '+381 21 480 900', 'servis@truckcentar.rs', 'Dejan Savić', '104002318');
+  P('c3', 'Gumiszervíz Szeged', ['tires', 'service'], 'Szeged', 'Dorozsmai út 40', '+36 62 470 210', 'info@gumiszerviz.hu', 'Péter Szabó', 'HU12764420');
+
+  const byName = (customerId, name) => {
+    let p = serviceProviders.find((x) => x.customerId === customerId && x.name === name);
+    if (!p) { const src = serviceProviders.find((x) => x.name === name); p = P(customerId, name, src?.kinds ?? ['service', 'repair'], src?.city ?? '', src?.address ?? '', src?.phone ?? '', src?.email ?? '', src?.contactPerson ?? '', src?.taxId ?? ''); }
+    return p;
+  };
+  const ofKind = (customerId, kind) => serviceProviders.filter((x) => x.customerId === customerId && x.kinds.includes(kind));
+
+  // service records, PP inspections and branding point to the registry instead of free text
+  for (const i of inventory) {
+    const a = i.attributes;
+    if (i.category === 'service_records' && a.provider) { a.providerId = byName(i.customerId, a.provider).id; delete a.provider; }
+    if (i.category === 'fire_equipment' && a.inspector) { a.providerId = byName(i.customerId, a.inspector).id; delete a.inspector; }
+    if (i.category === 'branding' && a.supplier) { a.providerId = byName(i.customerId, a.supplier).id; delete a.supplier; }
+    if (i.category === 'defects' && i.status !== 'open') {
+      const shops = ofKind(i.customerId, 'repair');
+      a.providerId = pk(shops).id;
+      if (i.status === 'resolved') {
+        a.repairCost = Math.round(Number(a.estimatedCost) * (0.8 + r4() * 0.5) / 100) * 100;
+        a.repairedAt = iso(new Date(new Date(a.reportedAt).getTime() + ri(1, 9) * 86400000));
+      }
+    }
+  }
+
+  // tire changes: two past seasons for every light vehicle with a summer and a winter set, plus planned ones
+  const price = (v) => (v.type === 'truck' || v.type === 'bus' ? ri(90, 140) * 100 : v.type === 'van' ? ri(40, 60) * 100 : ri(30, 48) * 100);
+  let cN = 1;
+  const user = 'Viktor Stojanović';
+  const sets = inventory.filter((i) => i.category === 'tire_sets' && i.vehicleId);
+  for (const v of vehicles) {
+    const summer = sets.find((x) => x.vehicleId === v.id && x.attributes.season === 'Letnji');
+    const winter = sets.find((x) => x.vehicleId === v.id && x.attributes.season === 'Zimski');
+    if (!summer || !winter) continue;
+    const shops = ofKind(v.customerId, 'tires');
+    if (!shops.length) continue;
+    const shop = pk(shops);
+    const winterNow = winter.status === 'mounted';
+    const lastSwap = (winterNow ? winter : summer).history.find((h) => h.action === 'mounted')?.date;
+    const done = (from, to, at) => {
+      tireChanges.push({ id: `tc${cN++}`, customerId: v.customerId, vehicleId: v.id, providerId: shop.id, fromSetId: from.id, toSetId: to.id, scheduledAt: at, status: 'done', notifiedAt: iso(new Date(new Date(at).getTime() - 3 * 86400000)), notifiedEmployeeId: v.defaultDriverId, completedAt: at, completedBy: user, cost: price(v), notes: '', createdAt: iso(new Date(new Date(at).getTime() - 7 * 86400000)) });
+    };
+    // autumn a year ago, spring, and (for vehicles with the winter set on) this autumn
+    done(summer, winter, iso(dayAt(-ri(365, 385), 9)));
+    done(winter, summer, iso(dayAt(-ri(195, 215), 9)));
+    if (winterNow && lastSwap) done(summer, winter, lastSwap);
+    else {
+      // still on summer tires: a change is planned
+      const at = dayAt(ri(1, 4), pk([8, 9, 10, 13]));
+      tireChanges.push({ id: `tc${cN++}`, customerId: v.customerId, vehicleId: v.id, providerId: shop.id, fromSetId: summer.id, toSetId: winter.id, scheduledAt: iso(at), status: 'planned', notifiedAt: null, notifiedEmployeeId: null, completedAt: null, completedBy: null, cost: price(v), notes: 'Kasni prelazak na zimske gume', createdAt: iso(dayAt(-2, 10)) });
+    }
+  }
+}
+
 const meta = { baseDate: BASE_DATE, generatedAt: new Date().toISOString(), version: 1 };
 
 const write = (name, data) => fs.writeFileSync(path.join(OUT, name), JSON.stringify(data));
@@ -966,6 +1058,8 @@ write('toll-passes.json', tollPasses);
 write('fuel-transactions.json', fuelTransactions);
 write('geofences.json', geofences);
 write('inventory.json', inventory);
+write('service-providers.json', serviceProviders);
+write('tire-changes.json', tireChanges);
 write('maintenance.json', maintenance);
 write('alerts.json', alerts);
 write('report-templates.json', reportTemplates);

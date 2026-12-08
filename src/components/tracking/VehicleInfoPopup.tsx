@@ -7,6 +7,7 @@ import { useUi, todayStr } from '@/store/ui';
 import { VEHICLE_STATE_META, VEHICLE_TYPE_ICONS, VEHICLE_TYPE_LABELS } from '@/lib/labels';
 import { fmtKm, fmtNum, fmtRelative } from '@/lib/format';
 import type { Vehicle, VehicleLive } from '@/types';
+import { ImmobilizerControl } from './ImmobilizerControl';
 
 export function VehicleInfoPopup({ v, live }: { v: Vehicle; live: VehicleLive }) {
   const { empName, groups } = useLookups();
@@ -67,6 +68,11 @@ export function VehicleInfoPopup({ v, live }: { v: Vehicle; live: VehicleLive })
           {live.lat.toFixed(5)}, {live.lng.toFixed(5)}
         </span>
       </div>
+      {v.immobilizer && scope.can('vehicles.immobilize') && (
+        <div className="border-t border-slate-100 px-3 pt-3 dark:border-slate-800 [&>*]:w-full">
+          <ImmobilizerControl vehicle={v} compact />
+        </div>
+      )}
       <div className="flex gap-2 p-3">
         {scope.can('garage.view') && (
           <Button size="sm" variant="outline" icon={Info} className="flex-1" onClick={() => nav(`/garage/vehicles/${v.id}`)}>

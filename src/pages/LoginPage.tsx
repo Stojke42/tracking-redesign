@@ -147,7 +147,7 @@ export function LoginPage() {
               [
                 [MapPinned, 'Praćenje uživo', 'GPS pozicije u realnom vremenu'],
                 [Gauge, 'Telemetrija', 'Brzina, RPM, gorivo'],
-                [ShieldCheck, 'Prava pristupa', '6 korisničkih uloga'],
+                [ShieldCheck, 'Prava pristupa', 'Modularne korisničke uloge'],
                 [Cpu, 'GPS uređaji', 'Tehnički panel'],
               ] as const
             ).map(([Icon, t, d]) => (

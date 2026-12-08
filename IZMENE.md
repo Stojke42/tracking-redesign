@@ -115,3 +115,53 @@ Demo nalozi su u `KORISNICKI-NALOZI.md`.
 - GPS uređaji: podrazumevani klijent, kolona „Registracija vozila” odmah ugrađuje uređaj (prethodni uređaj vozila se vraća na lager),
   status „Na lageru” ili „U kvaru”.
 - Uvoz poštuje dozvole i opseg korisnika i beleži se u istoriji izmena.
+
+## Napredni filter vozila (Garaža → Vozila)
+
+- Dugme **„Napredni filter”** otvara panel sa grupama filtera; filteri se kombinuju, a izbor se pamti i posle osvežavanja.
+  - **Vozilo:** grupe, tip, aktivno/neaktivno, godište od–do.
+  - **Vozač:** jedan ili više vozača ili „bez vozača”, po podrazumevanom, trenutnom (RFID) ili oba.
+  - **Kilometraža, normativ i gorivo:** opsezi kilometraže i normativa, ima/nema RPM, ima/nema podatke o gorivu, trenutni nivo goriva u %.
+  - **GPS uređaj i SIM:** ima/nema uređaj, stanje vozila (u pokretu, ler, parkirano, bez komunikacije), status i model uređaja,
+    SIM operater, pretraga po broju telefona (radi i „064 123” i „+381 64 123”) i IMEI.
+  - **Imobilizator:** ima/nema, aktiviran (blokada paljenja) ili ne.
+  - **Održavanje:** potrebno održavanje, kasni, u narednih 7–90 dana (ili 1.000 km do servisa), prioritet i vrsta održavanja.
+  - **Gume:** montiran letnji/zimski/celogodišnji komplet ili nijedan, komplet na lageru, istrošene gume.
+  - **Osiguranje, registracija i oprema:** osiguranje, prva pomoć, PP aparat, TAG, gorivna kartica, brendiranje –
+    ima / nema / važi / ističe u narednih X dana / isteklo; isto za registraciju.
+- **Brzi filteri** iznad tabele (održavanje kasni, potrebno održavanje, imobilizator aktiviran, bez GPS-a, istrošene gume,
+  osiguranje ističe, gorivo ispod 20 %) i trake aktivnih filtera koje se uklanjaju jednim klikom.
+- Tabela ima kolonu **Održavanje** (kasni / uskoro / zakazano) i oznaku imobilizatora u koloni GPS; pretraga radi i po IMEI i SIM broju.
+- **Imobilizator** je novi podatak vozila (forma vozila: „Imobilizator ugrađen” i „Aktiviran”), vezan za izlaz DOUT1 GPS uređaja.
+  Persist verzija 6: postojeća vozila u pregledaču dobijaju podatke o imobilizatoru automatski.
+
+## Blokada vozila (imobilizator)
+
+- Dugme **„Blokiraj vozilo”** na stranici vozila (Garaža → vozilo) i u prozorčiću vozila na mapi praćenja,
+  za vozila sa ugrađenim imobilizatorom. Pre slanja traži potvrdu, uz ime vozača.
+- Ako vozilo stoji i uređaj je na vezi, imobilizator (DOUT1) se uključuje odmah i paljenje motora je onemogućeno.
+- Ako je vozilo **u pokretu** ili uređaj nema vezu, blokada ide **na čekanje** i primenjuje se tek kad se vozilo zaustavi –
+  motor se nikad ne gasi u vožnji. Blokada na čekanju može da se otkaže. Kad se izvrši, stiže obaveštenje.
+  (U demo podacima vozač staje oko 45 sekundi posle zahteva.)
+- **„Odblokiraj”** isključuje imobilizator. Uz status se vidi ko je i kada blokirao vozilo; sve komande se beleže u istoriji aktivnosti vozila.
+- Nova dozvola **„Blokada vozila (imobilizator)”**: imaju je SuperAdmin, Customer Admin i Fleet Manager Admin,
+  a Fleet Manageru se može dodeliti pojedinačno. U formi vozila ostaje samo „Imobilizator ugrađen”.
+- Blokirano vozilo u simulaciji stoji sa isključenim kontaktom; u spisku vozila ima oznaku „Blokiran” ili „Blokada čeka”.
+
+## Zamena guma i šifarnik servisa
+
+- **Garaža → Kompleti guma → „Zamena guma”**: tabela u kojoj je svaki red jedna zamena. Vide se vozilo i zaduženi zaposleni,
+  servis u kom se radi zamena (bira se iz šifarnika servisa), koji komplet se skida i koji se montira,
+  zakazani datum i vreme, cena, obaveštenje i status. Dok je zamena zakazana, sve se menja direktno u tabeli.
+- **„Izvrši zamenu”** (jedno dugme): montira novi komplet i demontira stari, koji ostaje na čuvanju u tom servisu. Zamena prelazi u istoriju.
+- **„Pošalji”** (kolona Obaveštenje) šalje obaveštenje zaposlenom zaduženom za vozilo, sa datumom, adresom i telefonom servisa.
+  Posle slanja se vidi kada je i kome poslato, a obaveštenje može da se pošalje ponovo.
+- „Nova zamena” zakazuje zamenu za jedno vozilo, a **„Sezonska zamena”** odjednom zakazuje prelazak na zimske ili letnje gume za više vozila.
+  Pregledi „Zakazane”, „Istorija” i „Sve” imaju kartice sa brojem zakazanih zamena, onih koje kasne i troškom za poslednjih 12 meseci.
+  Isti pregled postoji i na stranici vozila, na kartici Gume.
+- Novi **šifarnik servisa** (Garaža → Servisi (šifarnik)) sadrži naziv, vrste usluga, adresu, kontakt, PIB i status.
+  Servis koji se negde koristi ne može da se obriše.
+- Servis se sada bira iz šifarnika u **servisnoj istoriji, kvarovima** (uz cenu i datum popravke), **pregledima PP aparata, brendiranju i zameni guma**.
+  Postojeći podaci su automatski povezani sa šifarnikom.
+- **„Troškovi po servisu”**: izveštaj koji pokazuje koliko je kom servisu plaćeno u izabranom periodu.
+  Može da se filtrira po vrsti troška i vozilu; uz tabelu ide grafikon, a klik na servis otvara pojedinačne stavke. Izveštaj se izvozi u Excel, CSV ili PDF.

@@ -1,7 +1,9 @@
 import { useMemo, useState } from 'react';
-import { NavLink, useNavigate, useParams } from 'react-router-dom';
-import { AlertTriangle, CalendarClock, ChevronRight, FileSpreadsheet, Plus, Warehouse } from 'lucide-react';
-import { Badge, Button, Card, CardHeader, DataTable, Drawer, PageHeader, Select, StatCard, cn, type Column } from '@/components/ui';
+import { NavLink, useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import { AlertTriangle, CalendarClock, ChevronRight, FileSpreadsheet, KeyRound, Plus, SlidersHorizontal, Warehouse, X } from 'lucide-react';
+import { Badge, Button, Card, CardHeader, DataTable, Drawer, PageHeader, Select, StatCard, Tabs, cn, type Column } from '@/components/ui';
+import { TireChangesView } from '@/components/garage/TireChanges';
+import { ServiceProvidersPage, PROVIDERS_CATEGORY } from './ServiceProvidersPage';
 import { PageContainer } from '@/components/layout/AppShell';
 import { useLookups, useScope } from '@/hooks/useScope';
 import { useLive } from '@/store/live';
@@ -11,6 +13,9 @@ import { TireSetsView, TiresList } from '@/components/forms/TireComponents';
 import { CostStats, FuelTransactionsPanel, GpsModelChart, TollPassesPanel, hasCostStats } from '@/components/garage/GarageStats';
 import { VehicleFormModal } from '@/components/forms/VehicleForm';
 import { DeviceImportModal, VehicleImportModal } from '@/components/forms/ImportDialogs';
+import { VehicleFilterPanel, usePersistentFilter } from '@/components/garage/VehicleFilterPanel';
+import { EMPTY_FILTER, activeFilters, buildFacts, matchesFilter, type VehicleFilter } from '@/lib/vehicleFilter';
+import { useDb } from '@/store/db';
 import { DeviceTable } from '../admin/DevicesPage';
 import { DeviceDetail } from '@/components/telemetry/DeviceComponents';
 import { VehicleStatusBadge } from '@/components/tracking/VehicleTree';
@@ -22,12 +27,13 @@ export function GaragePage() {
   const { category } = useParams();
   const scope = useScope();
   const nav = useNavigate();
-  const navItems = [VEHICLES_CATEGORY, ...CATEGORIES, ...(scope.can('devices.view') ? [GPS_CATEGORY] : [])];
+  const navItems = [VEHICLES_CATEGORY, ...CATEGORIES, PROVIDERS_CATEGORY, ...(scope.can('devices.view') ? [GPS_CATEGORY] : [])];
+  const providers = useDb((s) => s.db.serviceProviders);
   const counts = useMemo(() => {
-    const c: Record<string, number> = { vehicles: scope.vehicles.length, gps: scope.devices.length };
+    const c: Record<string, number> = { vehicles: scope.vehicles.length, gps: scope.devices.length, service_providers: providers.filter((p) => scope.customerIds.has(p.customerId)).length };
     for (const i of scope.inventory) c[i.category] = (c[i.category] ?? 0) + 1;
     return c;
-  }, [scope]);
+  }, [scope, providers]);
   return (
     <div className="flex h-full">
       <aside aria-label="Kategorije garaže" className="thin-scroll hidden w-60 shrink-0 overflow-y-auto border-r border-secondary bg-primary p-3 lg:block">
@@ -54,7 +60,7 @@ export function GaragePage() {
             {navItems.map((c) => <option key={c.id} value={c.id}>{c.label}</option>)}
           </Select>
         </div>
-        {!category ? <GarageOverview counts={counts} /> : category === 'vehicles' ? <VehiclesList /> : category === 'gps' ? <GpsList /> : CATEGORY_BY_ID[category as InventoryCategory] ? <CategoryPage id={category as InventoryCategory} /> : <GarageOverview counts={counts} />}
+        {!category ? <GarageOverview counts={counts} /> : category === 'vehicles' ? <VehiclesList /> : category === 'gps' ? <GpsList /> : category === PROVIDERS_CATEGORY.id ? <ServiceProvidersPage /> : CATEGORY_BY_ID[category as InventoryCategory] ? <CategoryPage id={category as InventoryCategory} /> : <GarageOverview counts={counts} />}
       </div>
     </div>
   );
@@ -106,15 +112,41 @@ function GarageOverview({ counts }: { counts: Record<string, number> }) {
   );
 }
 
+function TireSetsPage() {
+  const cfg = CATEGORY_BY_ID.tire_sets;
+  const [params, setParams] = useSearchParams();
+  const tab = params.get('tab') === 'changes' ? 'changes' : 'sets';
+  return (
+    <PageContainer>
+      <PageHeader icon={cfg.icon} title={cfg.label} subtitle={tab === 'changes' ? 'Zamena guma – gde, koji komplet za koji, kada; obaveštavanje zaduženog zaposlenog' : cfg.description} breadcrumb="Garaža" />
+      <Tabs
+        className="mb-5"
+        value={tab}
+        onChange={(t) => setParams(t === 'changes' ? { tab: 'changes' } : {}, { replace: true })}
+        tabs={[{ id: 'sets', label: 'Kompleti' }, { id: 'changes', label: 'Zamena guma' }]}
+      />
+      {tab === 'sets' ? (
+        <>
+          <CostStats key="tire_sets" category="tire_sets" />
+          <TireSetsView />
+        </>
+      ) : (
+        <TireChangesView />
+      )}
+    </PageContainer>
+  );
+}
+
 function CategoryPage({ id }: { id: InventoryCategory }) {
   const cfg = CATEGORY_BY_ID[id];
+  if (id === 'tire_sets') return <TireSetsPage />;
   return (
     <PageContainer>
       <PageHeader icon={cfg.icon} title={cfg.label} subtitle={cfg.description} breadcrumb="Garaža" />
       {id === 'toll_tags' && <TollPassesPanel />}
       {id === 'fuel_cards' && <FuelTransactionsPanel />}
       {hasCostStats(id) && <CostStats key={id} category={id} />}
-      {id === 'tires' ? <TiresList /> : id === 'tire_sets' ? <TireSetsView /> : <InventoryList category={id} />}
+      {id === 'tires' ? <TiresList /> : <InventoryList category={id} />}
     </PageContainer>
   );
 }
@@ -142,8 +174,36 @@ function VehiclesList() {
   const positions = useLive((s) => s.positions);
   const [create, setCreate] = useState(false);
   const [importing, setImporting] = useState(false);
-  const [group, setGroup] = useState('');
-  const rows = scope.vehicles.filter((v) => !group || v.groupId === group);
+  const db = useDb((s) => s.db);
+  const [f, setF] = usePersistentFilter();
+  const [filterOpen, setFilterOpen] = useState(false);
+  const facts = useMemo(() => buildFacts(db, scope.vehicles, positions), [db, scope.vehicles, positions]);
+  const rows = scope.vehicles.filter((v) => matchesFilter(v, f, facts.get(v.id)!));
+  const chips = activeFilters(f, { group: (id) => lk.groups.get(id)?.name ?? id, driver: (id) => lk.empName(id), typeLabel: (t) => VEHICLE_TYPE_LABELS[t] });
+  const presets: { label: string; patch: Partial<VehicleFilter> }[] = [
+    { label: 'Održavanje kasni', patch: { maintenance: 'overdue' } },
+    { label: `Potrebno održavanje (${f.maintDays} d)`, patch: { maintenance: 'needs' } },
+    { label: 'Imobilizator aktiviran', patch: { immobilizer: '', immobilizerActive: 'yes' } },
+    { label: 'Bez GPS uređaja', patch: { gps: 'no' } },
+    { label: 'Istrošene gume', patch: { tireLowTread: true } },
+    { label: `Osiguranje ističe (${f.expiryDays} d)`, patch: { equipment: { ...f.equipment, insurance: 'expiring' } } },
+    { label: 'Gorivo ispod 20%', patch: { fuelMin: '', fuelMax: '20' } },
+  ];
+  const presetOn = (p: Partial<VehicleFilter>) => Object.entries(p).every(([k, v]) => (k === 'equipment' ? (v as VehicleFilter['equipment']).insurance === f.equipment.insurance : JSON.stringify(f[k as keyof VehicleFilter]) === JSON.stringify(v)));
+  const togglePreset = (p: Partial<VehicleFilter>) => {
+    if (!presetOn(p)) return setF({ ...f, ...p });
+    const reset = Object.fromEntries(Object.keys(p).map((k) => [k, k === 'equipment' ? { ...f.equipment, insurance: '' } : EMPTY_FILTER[k as keyof VehicleFilter]]));
+    setF({ ...f, ...reset });
+  };
+  const now = Date.now();
+  const maintState = (id: string) => {
+    const x = facts.get(id);
+    if (!x?.openTasks.length) return null;
+    const odo = x.live?.odometer ?? 0;
+    if (x.openTasks.some((t) => new Date(t.dueDate).getTime() < now || (t.dueMileage !== null && odo >= t.dueMileage))) return 'overdue';
+    if (x.openTasks.some((t) => new Date(t.dueDate).getTime() <= now + f.maintDays * 86400000)) return 'soon';
+    return 'open';
+  };
   const cols: Column<Vehicle>[] = [
     {
       key: 'reg',
@@ -155,19 +215,41 @@ function VehiclesList() {
             <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-slate-100 text-slate-500 dark:bg-slate-800"><I size={16} /></div>
             <div>
               <div className="font-semibold text-primary">{v.registration}</div>
-              <div className="text-xs text-slate-400">{v.name} · {v.year}</div>
+              <div className="text-xs text-slate-400">{v.name} · {v.year} · {VEHICLE_TYPE_LABELS[v.type]}</div>
             </div>
           </div>
         );
       },
       sortValue: (v) => v.registration,
     },
-    { key: 'type', header: 'Tip', render: (v) => VEHICLE_TYPE_LABELS[v.type], sortValue: (v) => v.type, hideOnMobile: true },
     { key: 'group', header: 'Grupa', render: (v) => <span className="inline-flex items-center gap-1.5"><span className="h-2 w-2 rounded-xs" style={{ background: lk.groups.get(v.groupId)?.color }} />{lk.groups.get(v.groupId)?.name}</span>, sortValue: (v) => lk.groups.get(v.groupId)?.name },
     { key: 'driver', header: 'Vozač', render: (v) => lk.empName(v.defaultDriverId), hideOnMobile: true },
     { key: 'odo', header: 'Kilometraža', render: (v) => fmtKm(positions[v.id]?.odometer ?? v.odometer, 0), sortValue: (v) => v.odometer, align: 'right' },
     { key: 'norm', header: 'Normativ', render: (v) => `${fmtNum(v.normative, 1)} L/100`, sortValue: (v) => v.normative, align: 'right', hideOnMobile: true },
-    { key: 'gps', header: 'GPS', render: (v) => (v.gpsDeviceId ? <Badge tone="green">Ugrađen</Badge> : <Badge tone="amber">Nema</Badge>) },
+    {
+      key: 'gps',
+      header: 'GPS',
+      render: (v) => {
+        const d = facts.get(v.id)?.device;
+        return (
+          <div className="flex flex-wrap items-center gap-1">
+            {d ? <Badge tone="green">Ugrađen</Badge> : <Badge tone="amber">Nema</Badge>}
+            {v.immobilizer && <Badge tone={v.immobilizerActive ? 'red' : v.immobilizerPending ? 'amber' : 'slate'} icon={KeyRound}>{v.immobilizerActive ? 'Blokiran' : v.immobilizerPending ? 'Blokada čeka' : 'Imob.'}</Badge>}
+          </div>
+        );
+      },
+      sortValue: (v) => (v.gpsDeviceId ? 1 : 0),
+    },
+    {
+      key: 'maint',
+      header: 'Održavanje',
+      render: (v) => {
+        const m = maintState(v.id);
+        return m === 'overdue' ? <Badge tone="red" dot>Kasni</Badge> : m === 'soon' ? <Badge tone="amber" dot>Uskoro</Badge> : m === 'open' ? <Badge tone="slate" dot>Zakazano</Badge> : <span className="text-slate-300">—</span>;
+      },
+      sortValue: (v) => { const m = maintState(v.id); return m ? { overdue: 0, soon: 1, open: 2 }[m] : 3; },
+      hideOnMobile: true,
+    },
     { key: 'status', header: 'Status', render: (v) => (v.status === 'inactive' ? <Badge>Neaktivno</Badge> : <VehicleStatusBadge live={positions[v.id]} compact />) },
   ];
   return (
@@ -181,22 +263,55 @@ function VehiclesList() {
           )
         }
       />
+      <div className="mb-3 flex flex-wrap items-center gap-1.5">
+        <span className="mr-1 text-xs font-semibold text-tertiary">Brzi filteri:</span>
+        {presets.map((p) => {
+          const on = presetOn(p.patch);
+          return (
+            <button
+              key={p.label}
+              type="button"
+              aria-pressed={on}
+              onClick={() => togglePreset(p.patch)}
+              className={cn('rounded-full px-3 py-1 text-xs font-semibold ring-1 transition outline-brand ring-inset focus-visible:outline-2', on ? 'bg-brand-solid text-white ring-transparent' : 'bg-primary text-secondary ring-primary hover:bg-primary_hover')}
+            >
+              {p.label}
+            </button>
+          );
+        })}
+      </div>
+      {chips.length > 0 && (
+        <div className="mb-3 flex flex-wrap items-center gap-1.5 rounded-lg bg-secondary/60 px-3 py-2">
+          <span className="mr-1 text-xs font-semibold text-secondary">{rows.length} od {scope.vehicles.length} vozila ·</span>
+          {chips.map((c) => (
+            <button key={c.key} type="button" onClick={() => setF({ ...f, ...c.clear })} className="inline-flex items-center gap-1 rounded-md bg-primary px-2 py-0.5 text-xs font-medium text-secondary ring-1 ring-primary ring-inset hover:bg-primary_hover" aria-label={`Ukloni filter: ${c.label}`}>
+              {c.label}
+              <X size={12} aria-hidden />
+            </button>
+          ))}
+          <button type="button" onClick={() => setF({ ...EMPTY_FILTER, maintDays: f.maintDays, expiryDays: f.expiryDays })} className="ml-1 text-xs font-semibold text-brand-secondary hover:underline">Poništi sve</button>
+        </div>
+      )}
       <DataTable
         rows={rows}
         columns={cols}
         rowKey={(v) => v.id}
         onRowClick={(v) => nav(`/garage/vehicles/${v.id}`)}
-        searchText={(v) => `${v.registration} ${v.name} ${v.vin} ${lk.empName(v.defaultDriverId)}`}
-        searchPlaceholder="Registracija, model, VIN, vozač…"
+        searchText={(v) => {
+          const d = facts.get(v.id)?.device;
+          return `${v.registration} ${v.name} ${v.vin} ${lk.empName(v.defaultDriverId)} ${d?.imei ?? ''} ${d?.simNumber ?? ''} ${(d?.simNumber ?? '').replace(/\D/g, '')}`;
+        }}
+        searchPlaceholder="Registracija, model, VIN, vozač, IMEI, SIM…"
         toolbar={
-          <Select inputSize="sm" value={group} onChange={(e) => setGroup(e.target.value)} className="w-48!">
-            <option value="">Sve grupe</option>
-            {scope.groups.map((g) => <option key={g.id} value={g.id}>{g.name}</option>)}
-          </Select>
+          <Button size="sm" variant={chips.length ? 'primary' : 'outline'} icon={SlidersHorizontal} onClick={() => setFilterOpen(true)}>
+            Napredni filter{chips.length ? ` (${chips.length})` : ''}
+          </Button>
         }
+        empty={chips.length ? <div className="py-8 text-center text-sm text-tertiary">Nijedno vozilo ne odgovara filteru.</div> : undefined}
       />
+      <VehicleFilterPanel open={filterOpen} onClose={() => setFilterOpen(false)} value={f} onChange={setF} resultCount={rows.length} total={scope.vehicles.length} groups={scope.groups} employees={scope.employees} devices={scope.devices} />
       <VehicleFormModal open={create} onClose={() => setCreate(false)} onSaved={(v) => nav(`/garage/vehicles/${v.id}`)} />
-      <VehicleImportModal open={importing} onClose={() => setImporting(false)} defaultGroupId={group || undefined} />
+      <VehicleImportModal open={importing} onClose={() => setImporting(false)} defaultGroupId={f.groups[0]} />
     </PageContainer>
   );
 }

@@ -49,7 +49,17 @@ interface DbState {
   mountTireSet: (setId: string, mount: boolean) => boolean;
   /** Moves tires into a set, or takes them out of any set (setId null → stock). */
   moveTires: (tireIds: string[], setId: string | null) => boolean;
+  /** Carries out a planned tire change: mounts the new set (the old one is demounted and stored at the service). */
+  performTireChange: (changeId: string) => boolean;
+  /** Sends the scheduled tire change to the employee responsible for the vehicle; returns their name. */
+  notifyTireChange: (changeId: string) => string | null;
   assignDevice: (deviceId: string, vehicleId: string | null) => boolean;
+  /**
+   * Immobilizer command. 'block' arms it at once when the vehicle stands still and the device is online,
+   * otherwise it is queued (pending) and applied by applyPendingBlock when the vehicle stops.
+   */
+  setImmobilizer: (vehicleId: string, action: 'block' | 'unblock' | 'cancel', canApplyNow: boolean) => 'blocked' | 'pending' | 'unblocked' | 'cancelled' | null;
+  applyPendingBlock: (vehicleId: string) => void;
   identifyDriver: (vehicleId: string, employeeId: string | null, method?: 'rfid' | 'default') => void;
   setRouteType: (routeId: string, type: RouteType | null) => boolean;
   addNotifications: (n: Omit<NotificationRecord, 'id'>[]) => void;
@@ -250,6 +260,65 @@ export const useDb = create<DbState>()(
         return true;
       },
 
+      performTireChange: (changeId) => {
+        const db = get().db;
+        const c = db.tireChanges.find((x) => x.id === changeId);
+        if (!c || c.status !== 'planned') return false;
+        if (!guard('garage.manage', { vehicleId: c.vehicleId })) return false;
+        const v = db.vehicles.find((x) => x.id === c.vehicleId);
+        const to = db.inventory.find((i) => i.id === c.toSetId && i.category === 'tire_sets');
+        if (!v || !to) { toast.error('Zamena nije moguća', 'Izaberite komplet koji se montira.'); return false; }
+        if (to.customerId !== v.customerId) { toast.error('Zamena nije moguća', 'Komplet pripada drugom klijentu.'); return false; }
+        const provider = db.serviceProviders.find((p) => p.id === c.providerId);
+        const user = currentUser()?.name ?? '';
+        const now = new Date().toISOString();
+        // a set that is not linked to this vehicle yet is linked first
+        if (to.vehicleId !== v.id) {
+          get().upsert('inventory', { ...to, vehicleId: v.id, status: 'stored', history: [...to.history, { date: now, action: 'assigned', vehicleId: v.id, note: `Komplet vezan za vozilo ${v.registration} (zamena guma)`, user }] }, null);
+        }
+        if (to.status !== 'mounted' || to.vehicleId !== v.id) get().mountTireSet(to.id, true);
+        // the set taken off stays at the service (storage = service name)
+        const from = get().db.inventory.find((i) => i.id === c.fromSetId && i.category === 'tire_sets');
+        if (from && from.id !== to.id && provider) {
+          get().upsert('inventory', { ...from, attributes: { ...from.attributes, storage: provider.name } }, null);
+        }
+        set((s) => ({
+          db: { ...s.db, tireChanges: s.db.tireChanges.map((x) => (x.id === changeId ? { ...x, status: 'done' as const, completedAt: now, completedBy: user, fromSetId: x.fromSetId ?? from?.id ?? null } : x)) },
+          touched: addTouched(s.touched, [recordKey('tireChanges', changeId)]),
+        }));
+        get().log('tireChanges', changeId, `Zamena guma na vozilu ${v.registration}: montiran „${to.name}”${from ? `, skinut „${from.name}”` : ''}${provider ? ` – ${provider.name}` : ''}`, v.customerId);
+        return true;
+      },
+
+      notifyTireChange: (changeId) => {
+        const db = get().db;
+        const c = db.tireChanges.find((x) => x.id === changeId);
+        if (!c) return null;
+        if (!guard('garage.manage', { vehicleId: c.vehicleId })) return null;
+        const v = db.vehicles.find((x) => x.id === c.vehicleId);
+        const emp = db.employees.find((e) => e.id === v?.defaultDriverId);
+        if (!v || !emp) { toast.error('Obaveštenje nije poslato', 'Vozilo nema zaduženog zaposlenog (podrazumevanog vozača).'); return null; }
+        if (!c.scheduledAt) { toast.error('Obaveštenje nije poslato', 'Najpre unesite datum i vreme zamene.'); return null; }
+        const provider = db.serviceProviders.find((p) => p.id === c.providerId);
+        const to = db.inventory.find((i) => i.id === c.toSetId);
+        const when = new Date(c.scheduledAt).toLocaleString('sr-Latn-RS', { weekday: 'long', day: 'numeric', month: 'numeric', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+        const now = new Date().toISOString();
+        get().addNotifications([
+          {
+            customerId: v.customerId, timestamp: now, type: 'maintenance', category: 'tire_change', ruleId: null, vehicleId: v.id, severity: 'low',
+            title: `Zakazana zamena guma – ${v.registration}`,
+            message: `${emp.firstName}, zamena guma na vozilu ${v.registration} zakazana je za ${when}${provider ? ` u servisu ${provider.name}${provider.address ? `, ${provider.address}, ${provider.city}` : ''}${provider.phone ? ` (tel. ${provider.phone})` : ''}` : ''}.${to ? ` Montira se: ${to.name}.` : ''}`,
+            channel: 'email', recipients: [emp.email], status: 'delivered', read: false, link: '/garage/tire_sets?tab=changes',
+          },
+        ]);
+        set((s) => ({
+          db: { ...s.db, tireChanges: s.db.tireChanges.map((x) => (x.id === changeId ? { ...x, notifiedAt: now, notifiedEmployeeId: emp.id } : x)) },
+          touched: addTouched(s.touched, [recordKey('tireChanges', changeId)]),
+        }));
+        get().log('tireChanges', changeId, `Poslato obaveštenje o zameni guma (${v.registration}) zaposlenom ${emp.firstName} ${emp.lastName}`, v.customerId);
+        return `${emp.firstName} ${emp.lastName}`;
+      },
+
       moveTires: (tireIds, setId) => {
         const db = get().db;
         const ts = setId ? db.inventory.find((i) => i.id === setId && i.category === 'tire_sets') : null;
@@ -317,6 +386,56 @@ export const useDb = create<DbState>()(
         );
         if (vehicle) get().log('vehicle', vehicle.id, `Dodeljen GPS uređaj ${dev.model} (IMEI ${dev.imei})`, dev.customerId);
         return true;
+      },
+
+      setImmobilizer: (vehicleId, action, canApplyNow) => {
+        const v = get().db.vehicles.find((x) => x.id === vehicleId);
+        if (!v) return null;
+        if (!guard('vehicles.immobilize', { vehicleId })) return null;
+        if (!v.immobilizer) {
+          toast.error('Komanda nije moguća', `Vozilo ${v.registration} nema ugrađen imobilizator.`);
+          return null;
+        }
+        if (action === 'block' && !v.gpsDeviceId) {
+          toast.error('Komanda nije moguća', `Vozilo ${v.registration} nema GPS uređaj preko kog se šalje komanda.`);
+          return null;
+        }
+        const by = currentUser()?.name ?? '';
+        const at = new Date().toISOString();
+        const result = action === 'block' ? (canApplyNow ? 'blocked' : 'pending') : action === 'unblock' ? 'unblocked' : 'cancelled';
+        const patch =
+          result === 'blocked' ? { immobilizerActive: true, immobilizerPending: false }
+          : result === 'pending' ? { immobilizerPending: true }
+          : result === 'unblocked' ? { immobilizerActive: false, immobilizerPending: false }
+          : { immobilizerPending: false };
+        set((s) => ({
+          db: { ...s.db, vehicles: s.db.vehicles.map((x) => (x.id === vehicleId ? { ...x, ...patch, immobilizerChangedAt: at, immobilizerChangedBy: by } : x)) },
+          touched: addTouched(s.touched, [recordKey('vehicles', vehicleId)]),
+        }));
+        const msg = {
+          blocked: `Imobilizator aktiviran – vozilo ${v.registration} blokirano (DOUT1 uključen)`,
+          pending: `Zatražena blokada vozila ${v.registration} – čeka da se vozilo zaustavi`,
+          unblocked: `Imobilizator deaktiviran – vozilo ${v.registration} odblokirano`,
+          cancelled: `Otkazana blokada vozila ${v.registration} na čekanju`,
+        }[result];
+        get().log('vehicle', vehicleId, msg, v.customerId);
+        return result;
+      },
+      applyPendingBlock: (vehicleId) => {
+        const v = get().db.vehicles.find((x) => x.id === vehicleId);
+        if (!v?.immobilizerPending) return;
+        set((s) => ({
+          db: { ...s.db, vehicles: s.db.vehicles.map((x) => (x.id === vehicleId ? { ...x, immobilizerActive: true, immobilizerPending: false, immobilizerChangedAt: new Date().toISOString() } : x)) },
+          touched: addTouched(s.touched, [recordKey('vehicles', vehicleId)]),
+        }));
+        get().log('vehicle', vehicleId, `Vozilo ${v.registration} se zaustavilo – imobilizator aktiviran (blokada na čekanju izvršena)`, v.customerId);
+        get().addNotifications([
+          {
+            customerId: v.customerId, timestamp: new Date().toISOString(), type: 'system', category: 'immobilizer', ruleId: null, vehicleId,
+            severity: 'medium', title: `Vozilo ${v.registration} je blokirano`, message: 'Vozilo se zaustavilo i imobilizator je aktiviran. Paljenje motora je onemogućeno.',
+            channel: 'app', recipients: [], status: 'delivered', read: false, link: `/garage/vehicles/${vehicleId}`,
+          },
+        ]);
       },
 
       identifyDriver: (vehicleId, employeeId, method = 'rfid') => {
@@ -405,14 +524,16 @@ export const useDb = create<DbState>()(
     }),
     {
       name: 'stfleet-db-v2',
-      version: 5,
+      version: 7,
       // v2: add records introduced later in the seed (e.g. Nikola's employee record, vehicle and RFID card)
       // v3: tires are listed individually and grouped into sets – old seed tires/sets are replaced
       // v4: purchase prices / inspection costs on seed inventory, GPS devices on stock and in repair
       // v5: employees' working hours
+      // v6: vehicle immobilizer (installed / armed)
+      // v7: service provider registry, tire changes; service/defect/PP/branding records point to the registry
       migrate: (persisted, version) => {
         const p = persisted as Partial<DbState> | undefined;
-        if (!p?.db || version >= 5) return p as DbState;
+        if (!p?.db || version >= 7) return p as DbState;
         // seed is dated to today; align it with the persisted data day (merge shifts everything afterwards)
         const seed = p.dataDay ? shiftDb(createSeedDb(), differenceInCalendarDays(new Date(p.dataDay), new Date(todayKey()))) : createSeedDb();
         const add = <T,>(cur: T[] = [], fresh: T[], key: (x: T) => string) => {
@@ -427,6 +548,10 @@ export const useDb = create<DbState>()(
           db.employees = db.employees.map((e) => (e.workSchedule === undefined ? { ...e, workSchedule: ws.get(e.id) ?? null } : e));
         }
         db.vehicles = add(db.vehicles, seed.vehicles, byId);
+        if (version < 6) {
+          const sv = new Map(seed.vehicles.map((v) => [v.id, v]));
+          db.vehicles = db.vehicles.map((v) => (v.immobilizer === undefined ? { ...v, immobilizer: sv.get(v.id)?.immobilizer ?? false, immobilizerActive: sv.get(v.id)?.immobilizerActive ?? false } : v));
+        }
         db.gpsDevices = add(db.gpsDevices, seed.gpsDevices, byId);
         if (version < 3) db.inventory = (db.inventory ?? []).filter((i) => !((i.category === 'tires' || i.category === 'tire_sets') && /^i\d+$/.test(i.id)));
         db.inventory = normalizeTires(add(db.inventory, seed.inventory, byId));
@@ -440,6 +565,32 @@ export const useDb = create<DbState>()(
           });
         }
         db.driverIdentifications = add(db.driverIdentifications, seed.driverIdentifications, (x) => x.vehicleId);
+        if (version < 7) {
+          db.serviceProviders = add(db.serviceProviders, seed.serviceProviders, byId);
+          db.tireChanges = add(db.tireChanges, seed.tireChanges, byId);
+          const fresh = new Map(seed.inventory.map((i) => [i.id, i]));
+          let n = db.serviceProviders.length + 1;
+          const providerFor = (customerId: string, name: string) => {
+            let sp = db.serviceProviders.find((x) => x.customerId === customerId && x.name === name);
+            if (!sp) {
+              sp = { id: `sp-m${n++}`, customerId, name, kinds: ['service', 'repair'], city: '', address: '', phone: '', email: '', contactPerson: '', taxId: '', notes: '', active: true, createdAt: new Date().toISOString() };
+              db.serviceProviders.push(sp);
+            }
+            return sp.id;
+          };
+          db.inventory = db.inventory.map((i) => {
+            const a = { ...i.attributes };
+            const f = fresh.get(i.id)?.attributes;
+            for (const k of ['providerId', 'repairCost', 'repairedAt']) if (f && f[k] !== undefined && a[k] === undefined) a[k] = f[k];
+            for (const k of ['provider', 'inspector', 'supplier']) {
+              if (i.category === 'toll_tags' || i.category === 'fuel_cards') continue;
+              const name = a[k];
+              if (typeof name === 'string' && name) a.providerId ??= providerFor(i.customerId, name);
+              if (k in a) delete a[k];
+            }
+            return { ...i, attributes: a };
+          });
+        }
         return p as DbState;
       },
       merge: (persisted, current) => {
