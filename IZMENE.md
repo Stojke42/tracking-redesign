@@ -205,3 +205,12 @@ Demo nalozi su u `KORISNICKI-NALOZI.md`.
 - Vlasnik na stranici vozila vidi sa kojim je grupama drugih kompanija vozilo podeljeno.
   Na kartici grupe deljena vozila imaju posebnu ikonicu i oznaku („deljeno · kompanija” ili „i u grupi X”).
 - Premeštanje vozila u grupu u kojoj je već podeljeno čini tu grupu glavnom. Brisanje grupe uklanja je iz deljenja.
+
+## Prevlačenje vozila: premesti ili kopiraj
+
+- Na stranici **Grupe vozila**, kada se vozilo prevuče u drugu grupu, otvara se izbor:
+  - **Premesti**: vozilo napušta trenutnu grupu i prelazi u novu.
+  - **Kopiraj**: vozilo ostaje u trenutnoj grupi i prikazuje se i u novoj. Isto je kao dodavanje grupe u polju „Prikazuje se i u grupama”.
+- Kopija ima ljubičastu ikonicu i oznaku „i u grupi [glavna grupa]”.
+  Kopija može da se prevuče dalje (premesti ili kopira), a dugme **×** je uklanja iz te grupe, dok vozilo ostaje u glavnoj grupi.
+- Ako je vozilo već u ciljnoj grupi, kopiranje nije ponuđeno. Ciljna grupa druge kompanije dozvoljava samo kopiranje, i to samo SuperAdmin nalogu.

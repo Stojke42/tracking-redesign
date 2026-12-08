@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { ArrowRightLeft, Car, Eye, Share2, FolderTree, GripVertical, LayoutGrid, Lock, Pencil, Plus, Table2, Trash2, Users } from 'lucide-react';
+import { ArrowRightLeft, Car, Copy, Eye, Share2, X, FolderTree, GripVertical, LayoutGrid, Lock, Pencil, Plus, Table2, Trash2, Users } from 'lucide-react';
 import { Badge, Button, Card, Checkbox, DataTable, Field, Input, Modal, MultiSelect, PageHeader, Segmented, Select, Textarea, cn, type Column } from '@/components/ui';
 import { PageContainer } from '@/components/layout/AppShell';
 import { useLookups, useScope } from '@/hooks/useScope';
@@ -27,6 +27,8 @@ export function GroupsPage() {
   const [del, setDel] = useState<Group | null>(null);
   const [move, setMove] = useState<{ vehicleId: string } | null>(null);
   const [dragOver, setDragOver] = useState<string | null>(null);
+  const [dropped, setDropped] = useState<{ vehicleId: string; fromGroupId: string; toGroupId: string } | null>(null);
+  const setVehicleInGroup = useDb((s) => s.setVehicleInGroup);
   const canManage = scope.can('groups.manage');
 
   const stats = (g: Group) => {
@@ -41,9 +43,10 @@ export function GroupsPage() {
     e.preventDefault();
     setDragOver(null);
     const vid = e.dataTransfer.getData('text/vehicle');
+    const from = e.dataTransfer.getData('text/from-group');
     const v = db.vehicles.find((x) => x.id === vid);
-    if (!v || v.groupId === groupId) return;
-    if (moveVehicle(vid, groupId)) toast.success('Vozilo premešteno', `${v.registration} → ${lk.groups.get(groupId)?.name}`);
+    if (!v || from === groupId) return;
+    setDropped({ vehicleId: vid, fromGroupId: from || v.groupId, toGroupId: groupId });
   };
 
   const byCustomer = useMemo(() => {
@@ -122,20 +125,36 @@ export function GroupsPage() {
                       {s.vs.map((v) => {
                         const I = VEHICLE_TYPE_ICONS[v.type];
                         const home = v.groupId === g.id;
-                        const movable = canManage && home && !scope.sharedVehicleIds.has(v.id);
+                        const draggable = canManage && !scope.sharedVehicleIds.has(v.id);
+                        const movable = draggable && home;
                         return (
                           <li
                             key={v.id}
-                            draggable={movable}
-                            onDragStart={(e) => e.dataTransfer.setData('text/vehicle', v.id)}
-                            className={cn('group flex items-center gap-2 rounded-lg px-2 py-1.5 hover:bg-primary_hover/60', movable && 'cursor-grab active:cursor-grabbing')}
+                            draggable={draggable}
+                            onDragStart={(e) => {
+                              e.dataTransfer.setData('text/vehicle', v.id);
+                              e.dataTransfer.setData('text/from-group', g.id);
+                            }}
+                            className={cn('group flex items-center gap-2 rounded-lg px-2 py-1.5 hover:bg-primary_hover/60', draggable && 'cursor-grab active:cursor-grabbing')}
                           >
-                            {canManage && (movable ? <GripVertical size={14} className="text-slate-300" /> : <Share2 size={13} className="text-violet-500" aria-label="deljeno vozilo" />)}
+                            {canManage && (draggable ? <GripVertical size={14} className="text-slate-300" /> : <span className="w-3.5" />)}
+                            {!home && <Share2 size={13} className="shrink-0 text-violet-500" aria-label="kopija – vozilo je i u drugoj grupi" />}
                             <I size={15} className="text-slate-400" />
                             <button onClick={() => nav(`/garage/vehicles/${v.id}`)} className="text-sm font-semibold text-slate-800 hover:text-brand-600 dark:text-slate-100">{v.registration}</button>
                             <span className="truncate text-xs text-slate-400">{home ? v.name : v.customerId !== g.customerId ? `deljeno · ${lk.customers.get(v.customerId)?.name}` : `i u grupi ${lk.groups.get(v.groupId)?.name}`}</span>
                             <span className="ml-auto"><VehicleStatusBadge live={positions[v.id]} compact /></span>
                             {movable && <Button size="xs" variant="ghost" icon={ArrowRightLeft} className="opacity-0 group-hover:opacity-100" onClick={() => setMove({ vehicleId: v.id })} title="Premesti" />}
+                            {draggable && !home && (
+                              <Button
+                                size="xs"
+                                variant="ghost"
+                                icon={X}
+                                className="opacity-0 group-hover:opacity-100"
+                                onClick={() => setVehicleInGroup(v.id, g.id, false) && toast.success('Vozilo uklonjeno iz grupe', `${v.registration} ostaje u grupi ${lk.groups.get(v.groupId)?.name}`)}
+                                title={`Ukloni iz grupe ${g.name} (ostaje u glavnoj grupi)`}
+                                aria-label={`Ukloni ${v.registration} iz grupe ${g.name}`}
+                              />
+                            )}
                           </li>
                         );
                       })}
@@ -161,6 +180,7 @@ export function GroupsPage() {
       <GroupFormModal open={edit !== null} group={edit === 'new' ? null : edit} onClose={() => setEdit(null)} />
       <DeleteGroupModal group={del} onClose={() => setDel(null)} />
       <MoveVehicleModal state={move} onClose={() => setMove(null)} />
+      <DropChoiceModal state={dropped} onClose={() => setDropped(null)} />
     </PageContainer>
   );
 }
@@ -391,6 +411,60 @@ function DeleteGroupModal({ group, onClose }: { group: Group | null; onClose: ()
       ) : (
         <p className="text-sm text-tertiary">Grupa je prazna i biće trajno obrisana.</p>
       )}
+    </Modal>
+  );
+}
+
+/** After a vehicle is dropped on another group: move it there, or copy it (show it in both groups). */
+function DropChoiceModal({ state, onClose }: { state: { vehicleId: string; fromGroupId: string; toGroupId: string } | null; onClose: () => void }) {
+  const db = useDb((s) => s.db);
+  const lk = useLookups();
+  const scope = useScope();
+  const moveVehicle = useDb((s) => s.moveVehicle);
+  const setVehicleInGroup = useDb((s) => s.setVehicleInGroup);
+  if (!state) return null;
+  const v = db.vehicles.find((x) => x.id === state.vehicleId);
+  const from = lk.groups.get(state.fromGroupId);
+  const to = lk.groups.get(state.toGroupId);
+  if (!v || !from || !to) return null;
+  const fromIsHome = v.groupId === from.id;
+  const alreadyIn = inGroup(v, to.id);
+  const otherCompany = to.customerId !== v.customerId;
+  const canCopyOther = scope.user?.role === 'superadmin';
+  const moveBlocked = otherCompany && (fromIsHome || to.id !== v.groupId) ? 'Vozilo ne može da se premesti u grupu druge kompanije – može samo da se kopira.' : null;
+  const copyBlocked = alreadyIn ? `Vozilo se već prikazuje u grupi ${to.name}.` : otherCompany && !canCopyOther ? 'Kopiranje u grupu druge kompanije radi samo SuperAdmin.' : null;
+  const doMove = () => {
+    let ok: boolean;
+    if (fromIsHome) ok = moveVehicle(v.id, to.id);
+    // moving a copy: it leaves this group and appears in the target one (unless that is already its home group)
+    else ok = (to.id === v.groupId || setVehicleInGroup(v.id, to.id, true)) && setVehicleInGroup(v.id, from.id, false);
+    if (ok) toast.success('Vozilo premešteno', `${v.registration}: ${from.name} → ${to.name}`);
+    onClose();
+  };
+  const doCopy = () => {
+    if (setVehicleInGroup(v.id, to.id, true)) toast.success('Vozilo kopirano', `${v.registration} se prikazuje u grupama ${from.name} i ${to.name}`);
+    onClose();
+  };
+  const Option = ({ icon: I, title, text, blocked, onClick, primary }: { icon: typeof Copy; title: string; text: string; blocked: string | null; onClick: () => void; primary?: boolean }) => (
+    <button
+      type="button"
+      disabled={!!blocked}
+      onClick={onClick}
+      className={cn('flex w-full items-start gap-3 rounded-xl p-3.5 text-left ring-1 transition', blocked ? 'cursor-not-allowed opacity-55 ring-secondary' : primary ? 'ring-brand hover:bg-brand-primary' : 'ring-secondary hover:bg-primary_hover')}
+    >
+      <span className={cn('flex h-9 w-9 shrink-0 items-center justify-center rounded-lg', primary ? 'bg-brand-solid text-white' : 'bg-secondary text-fg-secondary')}><I size={17} /></span>
+      <span className="min-w-0">
+        <span className="block text-sm font-semibold text-primary">{title}</span>
+        <span className="block text-xs text-tertiary">{blocked ?? text}</span>
+      </span>
+    </button>
+  );
+  return (
+    <Modal open onClose={onClose} icon={ArrowRightLeft} size="sm" title={`${v.registration} → ${to.name}`} subtitle={`${v.name} · trenutno u grupi ${from.name}${otherCompany ? ` · ${lk.customers.get(to.customerId)?.name}` : ''}`} footer={<Button variant="outline" onClick={onClose}>Otkaži</Button>}>
+      <div className="space-y-2.5">
+        <Option icon={ArrowRightLeft} title="Premesti" text={`Vozilo napušta grupu ${from.name} i prelazi u grupu ${to.name}.`} blocked={moveBlocked} onClick={doMove} primary={!otherCompany} />
+        <Option icon={Copy} title="Kopiraj" text={`Vozilo ostaje u grupi ${from.name} i prikazuje se i u grupi ${to.name}.`} blocked={copyBlocked} onClick={doCopy} primary={otherCompany} />
+      </div>
     </Modal>
   );
 }

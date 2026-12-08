@@ -43,6 +43,8 @@ interface DbState {
   importRecords: <K extends Collections>(key: K, items: ItemOf<K>[], perm: Permission, log: string) => number;
   patch: <K extends Collections>(key: K, id: string, partial: Partial<ItemOf<K>>, perm: Permission | null, log?: string) => boolean;
   moveVehicle: (vehicleId: string, groupId: string) => boolean;
+  /** Shows the vehicle in one more group (a copy – the home group and owner stay the same); off = remove that extra group. */
+  setVehicleInGroup: (vehicleId: string, groupId: string, on: boolean) => boolean;
   /** Deletes a group in one step: moves its vehicles, and removes it from employees, alarm rules and report templates. */
   deleteGroup: (groupId: string, targetGroupId: string | null) => boolean;
   /** Deletes a geofence and clears every reference to it (zone alarm rules, employees' home location). */
@@ -191,6 +193,44 @@ export const useDb = create<DbState>()(
         // moving into a group it was already shared into: that group becomes its home group
         set((s) => ({ db: { ...s.db, vehicles: s.db.vehicles.map((x) => (x.id === vehicleId ? { ...x, groupId, ...(x.sharedGroupIds ? { sharedGroupIds: x.sharedGroupIds.filter((g) => g !== groupId) } : {}) } : x)), groups: s.db.groups.map(dropExcl) } }));
         get().log('vehicle', vehicleId, `Vozilo ${v.registration} premešteno iz grupe ${from?.name ?? '—'} u grupu ${g.name}`, v.customerId);
+        return true;
+      },
+
+      setVehicleInGroup: (vehicleId, groupId, on) => {
+        const { db } = get();
+        const v = db.vehicles.find((x) => x.id === vehicleId);
+        const g = db.groups.find((x) => x.id === groupId);
+        if (!v || !g) return false;
+        if (!guard('groups.manage', { vehicleId, groupId, ownVehicle: true })) return false;
+        if (groupId === v.groupId) {
+          if (!on) toast.error('Uklanjanje nije moguće', 'Ovo je glavna grupa vozila – premestite vozilo u drugu grupu.');
+          return on;
+        }
+        const user = currentUser();
+        if (on && g.customerId !== v.customerId && user?.role !== 'superadmin') {
+          toast.error('Kopiranje nije moguće', 'Vozilo može da se doda u grupu druge kompanije samo preko SuperAdmin naloga.');
+          return false;
+        }
+        const cur = v.sharedGroupIds ?? [];
+        if (on === cur.includes(groupId)) return true;
+        const next = on ? [...cur, groupId] : cur.filter((x) => x !== groupId);
+        const dropExcl = (gr: (typeof db.groups)[number]) =>
+          !on && gr.id === groupId && gr.vehicleExclusions
+            ? { ...gr, vehicleExclusions: Object.fromEntries(Object.entries(gr.vehicleExclusions).map(([e, ids]) => [e, ids.filter((x) => x !== vehicleId)]).filter(([, ids]) => ids.length)) }
+            : gr;
+        set((s) => ({
+          db: {
+            ...s.db,
+            vehicles: s.db.vehicles.map((x) => {
+              if (x.id !== vehicleId) return x;
+              const { sharedGroupIds: _s, ...rest } = x;
+              void _s;
+              return next.length ? { ...rest, sharedGroupIds: next } : rest;
+            }),
+            groups: s.db.groups.map(dropExcl),
+          },
+        }));
+        get().log('vehicle', vehicleId, on ? `Vozilo ${v.registration} dodato i u grupu ${g.name}` : `Vozilo ${v.registration} uklonjeno iz grupe ${g.name} (ostaje u glavnoj grupi)`, v.customerId);
         return true;
       },
 
